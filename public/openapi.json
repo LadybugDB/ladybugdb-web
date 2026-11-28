@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "LadybugDB API",
-    "description": "REST API for LadybugDB — the embedded columnar graph database for agentic solutions in highly regulated industries. Query graphs using Cypher, manage databases, and integrate with your agentic workflows.\n\nFull documentation: https://docs.ladybugdb.com\nSDK: npm install ladybugdb / pip install ladybugdb",
+    "description": "REST API for LadybugDB — the embedded columnar graph database for agentic solutions in highly regulated industries. Query graphs using Cypher, manage databases, and integrate with your agentic workflows.\n\nFull documentation: https://docs.ladybugdb.com\nSDK: npm install @ladybugdb/core / pip install ladybug",
     "version": "1.0.0",
     "contact": {
       "name": "LadybugDB Support",
