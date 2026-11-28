@@ -31,12 +31,12 @@ LadybugDB is a high-performance embedded columnar graph database with a Cypher q
 
 ## SDK Packages
 
-- **npm**: https://www.npmjs.com/package/ladybugdb
-  - Package: `ladybugdb`
-  - Install: `npm install ladybugdb`
-- **PyPI**: https://pypi.org/project/ladybugdb/
-  - Package: `ladybugdb`  
-  - Install: `pip install ladybugdb`
+- **npm**: https://www.npmjs.com/package/@ladybugdb/core
+  - Package: `@ladybugdb/core`
+  - Install: `npm install @ladybugdb/core`
+- **PyPI**: https://pypi.org/project/ladybug/
+  - Package: `ladybug`  
+  - Install: `pip install ladybug`
 
 ## Source Code
 

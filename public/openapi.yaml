@@ -7,7 +7,7 @@ info:
     databases, and integrate with your agentic workflows.
 
     Full documentation: https://docs.ladybugdb.com
-    SDK: npm install ladybugdb / pip install ladybugdb
+    SDK: npm install @ladybugdb/core / pip install ladybug
   version: "1.0.0"
   contact:
     name: LadybugDB Support
