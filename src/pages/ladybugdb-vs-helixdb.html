@@ -3,38 +3,106 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LadybugDB vs HelixDB: Embedded Graph Database Comparison (2026) | LadybugDB</title>
-    <meta name="description" content="LadybugDB vs HelixDB compared: architecture (columnar vs row), query language (Cypher vs native DSLs + Cypher), license (MIT vs Apache 2.0), performance, MCP + OpenAPI, and which embedded graph DB to pick for agentic AI.">
-    <meta name="keywords" content="ladybugdb vs helixdb, helixdb vs ladybugdb, helixdb alternative, embedded graph database comparison, helixdb cypher support, kuzudb successor">
+    <title>LadybugDB vs HelixDB (Updated 2026) | LadybugDB</title>
+    <meta name="description" content="A clear-eyed comparison of LadybugDB and HelixDB after Helix moved past the database as its main product to build Foundry. Architecture, stability, NaviX vector search, Cypher, and how to choose.">
+    <meta name="keywords" content="ladybugdb vs helixdb, helixdb vs ladybugdb, helixdb foundry pivot, helixdb alternative, embedded graph database comparison, kuzudb successor, navix vector search">
     <link rel="canonical" href="https://ladybugdb.com/ladybugdb-vs-helixdb">
-    <meta property="og:title" content="LadybugDB vs HelixDB: Which Embedded Graph DB Wins?">
-    <meta property="og:description" content="Columnar + Cypher + NaviX vector search + MIT (LadybugDB) vs Rust-built hybrid search + native DSLs/Cypher + Apache 2.0 (HelixDB). Full comparison table, benchmarks framing, and migration notes.">
+    <meta property="og:title" content="LadybugDB vs HelixDB">
+    <meta property="og:description" content="Helix's founders moved past the database as their main product to build Foundry. Why they did — and why LadybugDB stayed an open graph substrate — is the real comparison.">
     <meta property="og:type" content="article">
     <meta property="og:url" content="https://ladybugdb.com/ladybugdb-vs-helixdb">
     <script type="application/ld+json">
-    {"@context":"https://schema.org","@type":"Article","headline":"LadybugDB vs HelixDB","description":"Embedded graph database comparison for agentic AI workloads.","author":{"@type":"Organization","name":"LadybugDB","url":"https://ladybugdb.com"},"publisher":{"@type":"Organization","name":"LadybugDB"},"mainEntityOfPage":"https://ladybugdb.com/ladybugdb-vs-helixdb"}
+    {"@context":"https://schema.org","@type":"Article","headline":"LadybugDB vs HelixDB","dateModified":"2026-12-04","description":"A comparison of LadybugDB and HelixDB in light of Helix moving past HelixDB as its main product to build Foundry.","author":{"@type":"Organization","name":"LadybugDB","url":"https://ladybugdb.com"},"publisher":{"@type":"Organization","name":"LadybugDB"},"mainEntityOfPage":"https://ladybugdb.com/ladybugdb-vs-helixdb"}
     </script>
     <script type="application/ld+json">
     {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
-      {"@type":"Question","name":"What is the difference between LadybugDB and HelixDB?","acceptedAnswer":{"@type":"Answer","text":"LadybugDB is an embedded columnar graph DB speaking Cypher under MIT, positioned as the KuzuDB successor, with graph+vector search powered by NaviX — a VLDB-published native vector index with predicate-agnostic filtered search. HelixDB is a Rust-built embedded graph-vector DB under Apache 2.0 with built-in hybrid search, queried via native SDK DSLs (TypeScript, Python, Rust, Go, JSON-based) plus Cypher support (its legacy HelixQL/HQL language is discontinued). LadybugDB adds columnar analytics and Cypher portability; HelixDB positions itself as a transactional (OLTP) engine."}},
-      {"@type":"Question","name":"Which handles graph + vector search better?","acceptedAnswer":{"@type":"Answer","text":"Both combine graph and vector search in one engine, but only LadybugDB's approach is peer-reviewed: NaviX (VLDB 2025) is a native disk-based HNSW index with prefiltering-based predicate-agnostic filtered search that stays fast and robust across selectivity and correlation scenarios. HelixDB offers built-in hybrid vector+graph+full-text search with no published index design."}},
-      {"@type":"Question","name":"Which query language: Cypher or HelixDB native DSLs?","acceptedAnswer":{"@type":"Answer","text":"Cypher (LadybugDB) is an ISO-standardizing, widely-known language shared with Neo4j/Kuzu — hiring and migration are easy. HelixDB discontinued its HelixQL/HQL language; you now query it with native SDK DSLs in TypeScript, Python, Rust, or Go (all serialized to the same JSON query AST) or with Cypher (an openCypher profile) beside native queries."}},
-      {"@type":"Question","name":"How do the licenses compare?","acceptedAnswer":{"@type":"Answer","text":"Both are permissive open source: LadybugDB is MIT, HelixDB is Apache 2.0. Both permit self-hosting and embedding; check the LICENSE files and confirm with counsel for regulated-industry products."}},
-      {"@type":"Question","name":"Should I migrate from HelixDB to LadybugDB?","acceptedAnswer":{"@type":"Answer","text":"If you need Cypher portability, columnar analytics, peer-reviewed vector search (NaviX), and OpenAPI/MCP agent interfaces — yes. If your workload is write-heavy transactional graph+vector and you prefer SDK-native queries, HelixDB remains a fit."}},
-      {"@type":"Question","name":"Have HelixDB's license and query language been stable?","acceptedAnswer":{"@type":"Answer","text":"No — both have changed multiple times. The helix-db repository went GPL-3.0 to AGPL-3.0 (May 2025) to Apache 2.0 (May 2026) with a temporary closed-source period, and the HelixQL/HQL query language was deprecated in v2 in favor of SDK DSLs (TypeScript, Python, Rust, Go) plus later Cypher support. Pin versions, read the LICENSE in the tree you ship, and isolate queries behind an access layer."}}
+      {"@type":"Question","name":"What is the main difference between LadybugDB and HelixDB today?","acceptedAnswer":{"@type":"Answer","text":"The biggest difference is no longer just storage layout — it is product focus. Helix's co-founder Xavier Cochran announced that the company moved past HelixDB as its main product after two years and two core rewrites to build Helix Foundry, an ontology application powered by HelixDB under the hood. LadybugDB remains a dedicated open-source embedded columnar graph database (MIT, Cypher, NaviX vector search) designed to pair with existing systems of record like SQLite, Postgres, Parquet, and cloud lakehouses."}},
+      {"@type":"Question","name":"Is HelixDB still open source and available?","acceptedAnswer":{"@type":"Answer","text":"Yes. HelixDB remains open source under Apache 2.0 and still powers Helix Foundry internally. However, its creators have explicitly shifted their primary focus from selling a standalone database to building Foundry, and the database previously went through two core rewrites, multiple license changes (GPL-3.0 to AGPL-3.0 to a brief closed-source period to Apache 2.0), and the deprecation of HelixQL/HQL in favor of SDK DSLs and an openCypher profile."}},
+      {"@type":"Question","name":"How do LadybugDB and HelixDB compare on graph + vector search?","acceptedAnswer":{"@type":"Answer","text":"Both combine graph traversal, vector similarity, and full-text search in a single engine. LadybugDB's vector search uses NaviX (Sehgal & Salihoglu, VLDB 2025), a peer-reviewed disk-based HNSW index on the engine's buffer manager with adaptive prefiltering for filtered search, queryable directly in Cypher with a public benchmark harness. HelixDB provides built-in hybrid vector, graph, and full-text search without a published index paper or public filtered-search benchmark suite."}},
+      {"@type":"Question","name":"How should I choose between LadybugDB and HelixDB?","acceptedAnswer":{"@type":"Answer","text":"If you want a hosted ontology layer over Postgres, Stripe, Slack, and PDFs, evaluate Helix Foundry on its own terms. If you are choosing a standalone or embedded graph database to build on — for agentic memory, knowledge graphs, regulated workloads, or analytical traversals alongside SQLite, Postgres, or a lakehouse — choose LadybugDB for its dedicated database roadmap, MIT license, Cypher portability, peer-reviewed NaviX retrieval, and 220+ Icebug graph algorithms."}}
     ]}
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="llms" href="/llms.txt" type="text/plain">
+    <link rel="llms-full" href="/llms-full.txt" type="text/plain">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="/tailwind-config.js"></script>
-    <style>.mono{font-family:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,monospace}html{scroll-behavior:smooth}.gradient-text{background:linear-gradient(135deg,#dc2626 0%,#ef4444 50%,#b91c1c 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}pre.cypher{background:#1f2937;color:#f3f4f6;border-radius:.75rem;padding:1rem 1.25rem;overflow-x:auto;font-size:.875rem}pre.cypher .k{color:#f87171}pre.cypher .c{color:#9ca3af}</style>
+    <style>
+        html { scroll-behavior: smooth; }
+        body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+        .mono { font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+        a { text-decoration-thickness: 1px; text-underline-offset: 3px; }
+        .prose-link {
+            color: #dc2626;
+            text-decoration: underline;
+            text-decoration-color: #fca5a5;
+            text-underline-offset: 4px;
+            font-weight: 500;
+            transition: text-decoration-color 0.16s ease, color 0.16s ease;
+        }
+        .prose-link:hover { text-decoration-color: #dc2626; }
+        .dark .prose-link { color: #f87171; text-decoration-color: #7f1d1d; }
+        .dark .prose-link:hover { text-decoration-color: #f87171; }
+        .inline-code {
+            font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 0.88em;
+            padding: 0.1em 0.35em;
+            border-radius: 4px;
+            background: #f3f4f6;
+            color: #111827;
+        }
+        .dark .inline-code { background: #1f2937; color: #f3f4f6; }
+        .essay-quote {
+            border-left: 3px solid rgba(220, 38, 38, 0.55);
+            background: #f3f4f6;
+            padding: 1.25rem 1.5rem;
+            border-radius: 0 8px 8px 0;
+        }
+        .dark .essay-quote {
+            border-left-color: rgba(248, 113, 113, 0.55);
+            background: #111827;
+        }
+        .arch-diagram {
+            --d-surface: #ffffff;
+            --d-sunken: #f3f4f6;
+            --d-ink: #111827;
+            --d-ink-2: #6b7280;
+            --d-border: #d1d5db;
+            --d-hair: #e5e7eb;
+            --d-accent: #b91c1c;
+            --d-accent-soft: rgba(185, 28, 28, 0.05);
+            --d-accent-border: rgba(185, 28, 28, 0.5);
+        }
+        .dark .arch-diagram {
+            --d-surface: #111827;
+            --d-sunken: #0f172a;
+            --d-ink: #f3f4f6;
+            --d-ink-2: #9ca3af;
+            --d-border: #374151;
+            --d-hair: #1f2937;
+            --d-accent: #f87171;
+            --d-accent-soft: rgba(248, 113, 113, 0.08);
+            --d-accent-border: rgba(248, 113, 113, 0.5);
+        }
+        .arch-diagram .node-box { fill: var(--d-surface); stroke: var(--d-border); stroke-width: 1.25; }
+        .arch-diagram .node-muted { fill: var(--d-sunken); stroke: var(--d-border); stroke-width: 1.25; stroke-dasharray: 4 3; }
+        .arch-diagram .node-accent { fill: var(--d-accent-soft); stroke: var(--d-accent-border); stroke-width: 1.5; }
+        .arch-diagram .node-title { fill: var(--d-ink); font-family: 'Inter', sans-serif; font-size: 13.5px; font-weight: 600; }
+        .arch-diagram .node-sub { fill: var(--d-ink-2); font-family: 'Inter', sans-serif; font-size: 11px; }
+        .arch-diagram .track-label { fill: var(--d-ink-2); font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.05em; }
+        .arch-diagram .track-label-accent { fill: var(--d-accent); }
+        .arch-diagram .edge-label { fill: var(--d-ink-2); font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; }
+        .arch-diagram .edge-line { stroke: var(--d-border); stroke-width: 1.25; fill: none; }
+        .arch-diagram .edge-line-accent { stroke: var(--d-accent-border); stroke-width: 1.25; fill: none; }
+        .arch-diagram .divider { stroke: var(--d-hair); stroke-width: 1; }
+    </style>
 </head>
-<body class="bg-gray-50 text-gray-900 dark:bg-gray-950 dark:text-gray-100 transition-colors duration-300">
+<body class="bg-gray-50 text-gray-900 dark:bg-gray-950 dark:text-gray-100 transition-colors duration-300 antialiased">
+
     <header class="border-b border-gray-200 dark:border-gray-800">
-        <div class="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between">
+        <div class="max-w-[760px] mx-auto px-5 h-16 flex items-center justify-between">
             <a href="/" class="flex items-center gap-2">
                 <svg class="w-8 h-8" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <ellipse cx="100" cy="110" rx="60" ry="70" fill="#b91c1c"/>
@@ -52,109 +120,271 @@
             <nav class="flex items-center gap-1 mono text-[13px] text-gray-500 dark:text-gray-400">
                 <a href="https://docs.ladybugdb.com" class="px-1.5 hover:text-red-700 dark:hover:text-red-400">docs</a><span class="select-none">/</span>
                 <a href="https://blog.ladybugdb.com" class="px-1.5 hover:text-red-700 dark:hover:text-red-400">blog</a><span class="select-none hidden sm:inline">/</span>
-                <a href="/comparisons" class="px-1.5 hover:text-red-700 dark:hover:text-red-400 hidden sm:inline">comparisons</a><span class="select-none">/</span>
+                <a href="/comparisons" class="px-1.5 text-red-700 dark:text-red-400 hidden sm:inline">comparisons</a><span class="select-none">/</span>
+                <a href="/why" class="px-1.5 hover:text-red-700 dark:hover:text-red-400">why</a><span class="select-none">/</span>
                 <a href="https://github.com/LadybugDB/ladybug" class="px-1.5 hover:text-red-700 dark:hover:text-red-400">github</a>
                 <button id="themeToggle" class="ml-2 px-1.5 hover:text-red-700 dark:hover:text-red-400" aria-label="Toggle theme">◐</button>
             </nav>
         </div>
     </header>
 
-    <main class="pt-12 pb-16"><div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="text-sm text-gray-500 mb-4"><a href="/" class="hover:text-red-600">Home</a> / Compare / LadybugDB vs HelixDB</div>
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300 text-sm font-medium mb-4">Comparison · Updated 2026</div>
-        <h1 class="text-4xl md:text-5xl font-extrabold tracking-tight leading-tight">LadybugDB <span class="gradient-text">vs HelixDB</span></h1>
-        <p class="mt-4 text-xl text-gray-600 dark:text-gray-400">Two modern embedded graph databases that both fuse graph and vector search — with opposite bets: <strong>LadybugDB = columnar + Cypher + NaviX vector search + MIT</strong> (the KuzuDB successor). <strong>HelixDB = Rust-built hybrid search + native SDK DSLs / Cypher + Apache 2.0.</strong> Here's how to choose.</p>
+    <main class="pt-12 pb-20">
+        <article class="max-w-[760px] mx-auto px-5">
+            <header class="mb-12 pb-8 border-b border-gray-200 dark:border-gray-800">
+                <p class="mono text-[12px] text-gray-500 dark:text-gray-400 mb-4">
+                    <a href="/comparisons" class="hover:text-red-700 dark:hover:text-red-400">comparisons</a>
+                    <span class="mx-1.5 text-gray-300 dark:text-gray-700">/</span>
+                    <span>updated dec 2026</span>
+                </p>
+                <h1 class="text-4xl md:text-[42px] font-bold tracking-tight leading-[1.12] text-gray-900 dark:text-gray-100">
+                    LadybugDB vs HelixDB
+                </h1>
+                <p class="mt-4 text-xl leading-relaxed text-gray-600 dark:text-gray-400">
+                    For two years, LadybugDB and HelixDB looked like rival bets on the same idea: an embedded graph-and-vector engine for AI applications. Then Helix’s founders moved past the database as their main product. Why they did — and why LadybugDB did not — is the real comparison.
+                </p>
+            </header>
 
-        <div class="mt-6 p-1 rounded-2xl bg-gradient-to-r from-red-600 to-red-800"><div class="rounded-2xl bg-white dark:bg-gray-900 p-6">
-            <h2 class="font-bold text-lg">TL;DR verdict</h2>
-            <p class="mt-2 text-gray-600 dark:text-gray-400">Pick <strong>LadybugDB</strong> if you want Cypher portability, columnar analytics, peer-reviewed graph+vector search (NaviX), MIT embedding, and agent-ready OpenAPI/MCP. Pick <strong>HelixDB</strong> if your workload is write-heavy/transactional and you prefer SDK-native queries (TypeScript, Python, Rust, Go — JSON-based) plus Cypher support. For regulated-industry agents (legal/medical/finance), LadybugDB's peer-reviewed retrieval + standards focus usually wins — though both licenses are permissive (MIT vs Apache 2.0).</p>
-        </div></div>
+            <div class="space-y-11 text-[17px] leading-[1.8] text-gray-700 dark:text-gray-300">
 
-        <h2 class="text-2xl font-bold mt-10">Head-to-head comparison</h2>
-        <div class="mt-4 overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800"><table class="w-full text-sm">
-            <thead class="bg-gray-100 dark:bg-gray-800 font-semibold"><tr><th class="p-3 text-left">Dimension</th><th class="p-3 text-left">🐞 LadybugDB</th><th class="p-3 text-left">🌀 HelixDB</th></tr></thead>
-            <tbody class="bg-white dark:bg-gray-900">
-            <tr class="border-t border-gray-200 dark:border-gray-800"><td class="p-3 font-medium">Positioning</td><td class="p-3">DuckDB for graphs; KuzuDB successor</td><td class="p-3">Rust-built OLTP graph-vector DB for RAG</td></tr>
-            <tr class="border-t border-gray-200 dark:border-gray-800"><td class="p-3 font-medium">Storage</td><td class="p-3 font-semibold text-red-600">Columnar, compressed, vectorized — in-memory, disk, or object storage (CSR on object storage via Icebug / GraphLake)</td><td class="p-3">Row-oriented / custom (Rust); in-memory, disk, or object storage</td></tr>
-            <tr class="border-t border-gray-200 dark:border-gray-800"><td class="p-3 font-medium">Query language</td><td class="p-3 font-semibold text-red-600">Cypher (portable, standardizing)</td><td class="p-3">Native SDK DSLs (TS / Python / Rust / Go, JSON-based) + Cypher (openCypher profile); HelixQL/HQL discontinued</td></tr>
-            <tr class="border-t border-gray-200 dark:border-gray-800"><td class="p-3 font-medium">Vector + full-text search</td><td class="p-3 font-semibold text-red-600">Native NaviX vector index (VLDB '25): disk-based HNSW with predicate-agnostic filtered search + full-text indices, all queryable in Cypher</td><td class="p-3">Native hybrid vector+graph+full-text (no published index design)</td></tr>
-            <tr class="border-t border-gray-200 dark:border-gray-800"><td class="p-3 font-medium">Range scans</td><td class="p-3 font-semibold text-red-600">Yes — ART indexes serve exact + range filters (gt/gte/lt/lte/between) with ordered scans</td><td class="p-3">Yes — range predicates (gt/gte/lt/lte/between) over indexed properties</td></tr>
-            <tr class="border-t border-gray-200 dark:border-gray-800"><td class="p-3 font-medium">License</td><td class="p-3 font-semibold text-red-600">MIT (permissive)</td><td class="p-3">Apache 2.0 (permissive open source)</td></tr>
-            <tr class="border-t border-gray-200 dark:border-gray-800"><td class="p-3 font-medium">Deployment</td><td class="p-3 font-semibold text-red-600">Embedded zero-deps, server mode (Bolt), ADBC columnar interface; WASM in browser, iOS, Android, any arch with a C compiler; OpenAPI + MCP server</td><td class="p-3">Embedded Rust; local server; managed cloud</td></tr>
-            <tr class="border-t border-gray-200 dark:border-gray-800"><td class="p-3 font-medium">SDKs</td><td class="p-3">Python, JS/TS (npm), Rust + MCP (PyPI)</td><td class="p-3">TypeScript, Python, Rust, Go — every SDK builds the same JSON operation-tree query (POST /v2/query)</td></tr>
-            <tr class="border-t border-gray-200 dark:border-gray-800"><td class="p-3 font-medium">Analytics (scans/aggs)</td><td class="p-3 font-semibold text-red-600">Excellent (columnar)</td><td class="p-3">Good (not columnar-specialized)</td></tr>
-            <tr class="border-t border-gray-200 dark:border-gray-800"><td class="p-3 font-medium">Talent pool</td><td class="p-3 font-semibold text-red-600">Large (Cypher everywhere)</td><td class="p-3">Growing (SDK DSLs in mainstream languages + Cypher; no proprietary language to learn)</td></tr>
-            <tr class="border-t border-gray-200 dark:border-gray-800"><td class="p-3 font-medium">Lineage</td><td class="p-3">VLDB research + 10+ enterprise predecessor</td><td class="p-3">Newer startup project</td></tr>
-            <tr class="border-t border-gray-200 dark:border-gray-800"><td class="p-3 font-medium">Graph algorithms</td><td class="p-3 font-semibold text-red-600">220+ via Icebug (columnar NetworKit fork) on the same CSR data</td><td class="p-3">Thin built-in set; app-side composition</td></tr>
-            </tbody></table></div>
+                <section class="space-y-5">
+                    <h2 class="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
+                        The question changed
+                    </h2>
+                    <p>
+                        Until recently, comparing LadybugDB and HelixDB was a straightforward systems debate. Both put graph traversals and vector similarity inside a single engine. LadybugDB — the MIT-licensed C++ community successor to KuzuDB — bet on columnar storage, vectorized execution, and standard Cypher. HelixDB bet on a custom Rust engine built around transactional hybrid search.
+                    </p>
+                    <p>
+                        Then Helix co-founder Xavier Cochran published a <a href="https://www.linkedin.com/posts/xaviercochran_we-spent-2-years-building-a-database-then-share-7530800810046173184-TB9Y/" class="prose-link">candid post</a> explaining that the company was moving past the database as its primary product to build <a href="https://ontology.new" class="prose-link">Foundry</a> — an ontology and agent-reasoning layer that connects to Postgres, Stripe, Slack, and folders of PDFs so agents can produce cited answers. His first lesson from the transition was blunt:
+                    </p>
+                    <figure class="my-7">
+                        <blockquote class="essay-quote text-[16.5px] leading-[1.7] text-gray-800 dark:text-gray-200">
+                            <p>
+                                “The database was 2 years of our lives: 2 rewrites of the core, 6,000+ GitHub stars, and code we were proud of. Moving past it as our main product was the hardest call we've made. But we stopped asking what we'd built and started asking what people needed. Being proud of something is no reason to keep betting on it.”
+                            </p>
+                        </blockquote>
+                        <figcaption class="mt-2.5 mono text-[12px] text-gray-500 dark:text-gray-400">
+                            Xavier Cochran, co-founder of HelixDB, <a href="https://www.linkedin.com/posts/xaviercochran_we-spent-2-years-building-a-database-then-share-7530800810046173184-TB9Y/" class="underline hover:text-red-700 dark:hover:text-red-400">announcing Foundry on LinkedIn</a>
+                        </figcaption>
+                    </figure>
+                    <p>
+                        That takes genuine honesty to say in public, and it clarifies the decision for every engineering team evaluating the two projects. HelixDB has not vanished — the repository remains open source under Apache 2.0, and Foundry still runs on it under the hood. What changed is the company’s center of gravity. You are no longer choosing between two dedicated database companies making symmetrical bets. You are choosing between an open graph substrate whose maintainers are still betting everything on the database, and an engine that has become the internal storage layer of an application pivot.
+                    </p>
+                </section>
 
-        <h2 class="text-2xl font-bold mt-10">Setting the record straight</h2>
-        <p class="mt-3 text-gray-600 dark:text-gray-400">A competitor comparison page claims LadybugDB is "embedded-only, disk-only, no range scans, and wrong for RAG because RAG is OLTP." Every clause is false. The facts:</p>
-        <div class="mt-4 space-y-4">
-            <div class="p-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800"><h3 class="font-bold">1. Storage: in-memory, disk, <em>and</em> object storage — including CSR on object storage</h3><p class="mt-2 text-sm text-gray-600 dark:text-gray-400">LadybugDB traverses CSR whether it lives in native storage, in Parquet files, or in Arrow tables. Relationships can be mounted directly from object storage (S3-compatible) via the open Icebug format (<code>icebug-disk</code> as Parquet CSR, <code>icebug-memory</code> as Arrow CSR for zero-copy) — no import required. The GraphLake vision pairs Iceberg tables with icebug-disk graphs. Storage mode is a workload choice, not a single-process ceiling.</p></div>
-            <div class="p-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800"><h3 class="font-bold">2. Topology: embedded, server (Bolt), ADBC — and a range of devices</h3><p class="mt-2 text-sm text-gray-600 dark:text-gray-400">LadybugDB runs embedded in-process (zero dependencies, plus WebAssembly for the browser), as a server speaking Bolt, and through ADBC — the Arrow-native columnar interface that hands results to data frames and lakehouse tools without row-by-row conversion. Portable C++ takes it further than embedded-vs-server: the same engine runs <strong>WASM in the browser, natively on iOS and Android, and on any architecture with a C compiler</strong>. "Embedded by design" never meant "embedded only."</p></div>
-            <div class="p-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800"><h3 class="font-bold">3. Range scans: yes, via ART indexes</h3><p class="mt-2 text-sm text-gray-600 dark:text-gray-400">LadybugDB's Adaptive Radix Tree (ART) indexes — the same design DuckDB uses for every PRIMARY KEY — keep keys in sorted order, so one index serves exact lookups <em>and</em> range filters with ordered scans in either direction. "What did this agent see between Tuesday and Thursday" is an indexed range scan, not a post-filter.</p></div>
-            <div class="p-6 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800"><h3 class="font-bold">4. RAG is OLAP, not OLTP — and LadybugDB pairs with your OLTP store</h3><p class="mt-2 text-sm text-gray-600 dark:text-gray-400">Retrieval over a knowledge graph — multi-hop traversals, vector similarity, aggregations over large candidate sets — is analytical (OLAP) work: scan-heavy, read-mostly, exactly what columnar vectorized engines are built for. High-concurrency transactional writes (OLTP) belong in SQLite or Postgres — and LadybugDB works alongside them just fine, as the analytical brain next to your system of record. Framing RAG as "transactional agent traffic" that needs an OLTP graph engine inverts the workload: agents read far more than they write.</p></div>
-        </div>
+                <section class="space-y-5">
+                    <h2 class="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
+                        The diagnosis we share — and the architectural fork
+                    </h2>
+                    <p>
+                        The irony is that Helix’s diagnosis of what users actually want is mostly right. Engineering teams rarely wake up wishing they had one more standalone transactional database to operate and migrate their business into. Their operational data already lives in Postgres, SQLite, Stripe, Slack, Parquet files, and cloud warehouses. What they want is structured context and trustworthy answers across those systems.
+                    </p>
+                    <p>
+                        Where the two projects diverge is what that reality implies for database design. Helix positioned HelixDB as an OLTP graph-vector database — a transactional system meant to hold the application’s live state itself. Convincing teams to move their system of record into a young database is an uphill battle, so moving up the stack into Foundry, which pulls data in from external sources and builds an ontology on top, was a logical way out.
+                    </p>
+                    <p>
+                        LadybugDB started from the opposite premise: do not try to replace your user’s transactional store. High-concurrency writes and immutable event logs belong in boring, battle-tested row stores like SQLite and Postgres. Retrieval over a knowledge graph — multi-hop traversals, filtered vector similarity, aggregations across candidate sets — is read-heavy analytical (OLAP) work. Treat it as OLTP and you end up reinventing a transactional engine nobody asked for; treat it as OLAP and the graph database becomes a small, columnar companion that reads straight from where your data already lives.
+                    </p>
+                    <p>
+                        That single architectural choice explains the rest of the LadybugDB ecosystem. You can embed it in-process beside SQLite, run it inside PostgreSQL with <a href="https://github.com/LadybugDB/pg_ladybug" class="prose-link">pg_ladybug</a>, attach DuckDB, Iceberg, Delta, Snowflake, or Databricks via ADBC, or query compressed sparse row (CSR) graphs directly from Parquet and S3-compatible object storage via <a href="https://github.com/Ladybug-Memory/icebug-format" class="prose-link">icebug-format</a> with zero import. And when <a href="https://ladybugmem.ai/vision/" class="prose-link">Ladybug Memory</a> builds higher-level tools like <span class="inline-code">lbm</span> (a local Rust agent-memory CLI backed by a SQLite intake log and LadybugDB) or <a href="https://github.com/LadybugDB/ontobug" class="prose-link">Ontobug</a> (RDF and SHACL validation over property graphs), those layers sit cleanly above the database rather than turning the database into an internal implementation detail.
+                    </p>
 
-        <h2 class="text-2xl font-bold mt-10">Language check: Cypher vs HelixDB native DSLs (+ Cypher)</h2>
-        <p class="mt-3 text-sm text-gray-500 dark:text-gray-400">Correction Nov 2026, with thanks to the HelixDB team: HelixDB <strong>discontinued HelixQL/HQL months ago</strong>. You now query HelixDB with <strong>native SDK DSLs</strong> in TypeScript, Python, Rust, or Go — every SDK builds the same JSON operation-tree query — <strong>or with Cypher</strong> (an openCypher profile) running against the same graph, transactions, and indexes.</p>
-        <pre class="cypher mt-4"><code><span class="c">// LadybugDB — standard Cypher, works on Neo4j/Kuzu too</span>
-<span class="k">MATCH</span> (u:User {id: $uid})-[:BOUGHT]-&gt;(p:Product)&lt;-[:BOUGHT]-(other)-[:BOUGHT]-&gt;(rec)
-<span class="k">WHERE</span> <span class="k">NOT</span> (u)-[:BOUGHT]-&gt;(rec)
-<span class="k">RETURN</span> rec.name, count(*) <span class="k">AS</span> score <span class="k">ORDER BY</span> score <span class="k">DESC LIMIT</span> 10;
+                    <figure class="my-8">
+                        <svg class="arch-diagram w-full h-auto" viewBox="0 0 740 256" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Architectural comparison: Helix places HelixDB behind Helix Foundry as an internal engine, while LadybugDB stays an open graph substrate alongside existing systems of record.">
+                            <defs>
+                                <marker id="arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                    <path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="var(--d-border)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                                </marker>
+                                <marker id="arrow-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                    <path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="var(--d-accent-border)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                                </marker>
+                            </defs>
 
-<span class="c">// HelixDB — native SDK DSL (e.g. TypeScript) + optional Cypher; HelixQL/HQL discontinued</span>
-<span class="c">// SDK builders serialize to the same JSON query AST; Cypher runs beside native queries</span></code></pre>
-        <p class="mt-3 text-gray-600 dark:text-gray-400">If you ever need to hire, audit, or migrate, Cypher's portability is a superpower. Every Cypher engineer is productive on LadybugDB day one. HelixDB's SDK-first approach (plus Cypher support) meets app developers where they are instead — pick based on whether you want query-language portability or SDK-native queries.</p>
+                            <!-- Track 1: Helix -->
+                            <text class="track-label" x="10" y="22">HELIX · APPLICATION PIVOT</text>
+                            <rect class="node-box" x="10" y="36" width="200" height="64" rx="8"/>
+                            <text class="node-title" x="110" y="63" text-anchor="middle">External sources</text>
+                            <text class="node-sub" x="110" y="83" text-anchor="middle">Postgres, Stripe, Slack, PDFs</text>
 
-        <h2 class="text-2xl font-bold mt-10">Graph + vector: LadybugDB's edge is peer-reviewed (NaviX)</h2>
-        <p class="mt-3 text-gray-600 dark:text-gray-400">"Fused vector+graph retrieval" is contested ground — not HelixDB territory. LadybugDB inherits <strong>NaviX</strong> (Sehgal &amp; Salihoğlu, VLDB 2025), a native vector index designed specifically for graph DBMSs, from its KuzuDB lineage:</p>
-        <ul class="mt-3 space-y-2 text-gray-600 dark:text-gray-400 list-disc pl-5">
-            <li><strong>Disk-based HNSW on the engine's own storage</strong> — the index lives on the buffer manager, not in a sidecar, with zero-copy distance computations. Vectors scale past RAM like the rest of the graph.</li>
-            <li><strong>Predicate-agnostic filtered search</strong> — NaviX's prefiltering-based adaptive algorithm stays fast and robust across selectivity and correlation scenarios: "vector-similar <em>and</em> (seen this week, bought by people you follow)" is one indexed query, not a retrieve-then-filter prayer. That is exactly the shape of agentic RAG queries.</li>
-            <li><strong>Queryable in Cypher</strong> — vector similarity composes with graph traversals and relational predicates in the same portable query language, via the <code>vector</code> extension (<code>QUERY_VECTOR_INDEX</code>).</li>
-        </ul>
-        <p class="mt-3 text-gray-600 dark:text-gray-400">HelixDB offers built-in hybrid vector+graph+full-text search too — but with no published index design and no public filtered-search benchmarks to inspect. Peer review is the difference between a claim and a result: NaviX is a <a href="https://arxiv.org/abs/2506.23397" class="underline hover:text-red-600">VLDB paper with a reproducible benchmark harness</a> (mirrored in the <a href="https://github.com/LadybugDB/ladybug/tree/main/tools/benchmark/navix" class="underline hover:text-red-600">LadybugDB repo</a>), and the <a href="https://docs.ladybugdb.com/extensions/vector/" class="underline hover:text-red-600">vector extension docs</a> describe exactly what ships. If vectors matter to your workload, ask every vendor for the paper — or the apology for not having one.</p>
+                            <line class="edge-line" x1="210" y1="68" x2="262" y2="68" marker-end="url(#arrow-muted)"/>
+                            <text class="edge-label" x="236" y="60" text-anchor="middle">ingest</text>
 
-        <h2 class="text-2xl font-bold mt-10">Stability note: HelixDB's license and query language have both changed multiple times</h2>
-        <p class="mt-3 text-gray-600 dark:text-gray-400">HelixDB is an early-stage, fast-moving project — and its two most load-bearing contracts, the license and the query language, have both been rewritten. That is worth going in with eyes open about:</p>
-        <ul class="mt-3 space-y-2 text-gray-600 dark:text-gray-400 list-disc pl-5">
-            <li><strong>License churn:</strong> the <code>helix-db</code> repository went GPL-3.0 → AGPL-3.0 (May 2025) → Apache 2.0 (May 2026), with a temporary closed-source period in between that the Helix team has itself described as a mistake made while "new to open source." Today's license, Apache 2.0, is permissive — but terms have changed before, so <strong>pin your dependency, read the LICENSE file in the exact tree you ship, and confirm with counsel</strong> before embedding it in a regulated product.</li>
-            <li><strong>Query-language churn:</strong> the original HelixQL/HQL text language (<code>.hx</code> files) was deprecated in HelixDB v2 (docs now archived as "legacy"), replaced first by a Rust DSL, then by SDK DSLs in TypeScript, Python, and Go that all serialize to the same JSON query AST — with Cypher (an openCypher profile) later added alongside native queries. Each transition orphaned code written against the previous surface (Helix publishes HQL-to-DSL migration tooling for exactly this reason).</li>
-        </ul>
-        <p class="mt-3 text-gray-600 dark:text-gray-400">None of this is disqualifying — young databases iterate. But if you build on HelixDB, <strong>isolate queries behind a thin access layer, pin SDK/server versions together, and budget for migration</strong> when the query surface moves. LadybugDB's counter-bet is stability: Cypher (shared with Neo4j/Kuzu, standardizing through ISO GQL) under MIT — a query language and license that don't move under you. See the <a href="https://github.com/HelixDB/helix-db/blob/main/LICENSE" class="underline hover:text-red-600">HelixDB LICENSE</a>, the <a href="https://github.com/HelixDB/hql-v1-docs" class="underline hover:text-red-600">archived HelixQL docs</a>, and <a href="https://docs.helix-db.com/database/helix-db/query-guides/cypher" class="underline hover:text-red-600">HelixDB's Cypher guide</a>.</p>
+                            <rect class="node-box" x="268" y="36" width="204" height="64" rx="8"/>
+                            <text class="node-title" x="370" y="63" text-anchor="middle">Helix Foundry</text>
+                            <text class="node-sub" x="370" y="83" text-anchor="middle">main product · ontology layer</text>
 
-        <h2 class="text-2xl font-bold mt-10">When HelixDB is the better fit</h2>
-        <ul class="mt-3 space-y-2 text-gray-600 dark:text-gray-400 list-disc pl-5">
-            <li>Your workload is <strong>write-heavy transactional</strong> graph+vector (high-concurrency OLTP) and you want it in one engine.</li>
-            <li>Your stack is <strong>TypeScript / Python / Rust / Go</strong> and you prefer SDK-native, JSON-based queries (with Cypher available too).</li>
-            <li>Apache 2.0 works for you and you don't need columnar analytics.</li>
-        </ul>
-        <h2 class="text-2xl font-bold mt-8">When LadybugDB wins</h2>
-        <ul class="mt-3 space-y-2 text-gray-600 dark:text-gray-400 list-disc pl-5">
-            <li>Agentic AI in <strong>regulated industries</strong> needing auditable, permissively-licensed infra.</li>
-            <li><strong>Analytical traversals + aggregations</strong> over large graphs (fraud, recommendations, knowledge graphs).</li>
-            <li>You want <strong>Kuzu/Cypher compatibility</strong>, OpenAPI + MCP for agents, and npm/PyPI SDKs.</li>
-        </ul>
+                            <line class="edge-line" x1="472" y1="68" x2="524" y2="68" marker-end="url(#arrow-muted)"/>
+                            <text class="edge-label" x="498" y="60" text-anchor="middle">uses</text>
 
-        <h2 class="text-2xl font-bold mt-10">Ecosystem edge: Icebug, icebug-format, and NetworkX go columnar</h2>
-        <p class="mt-3 text-gray-600 dark:text-gray-400">A new engine means a thin algorithm library and a bet that app-side glue covers the gap. LadybugDB inherits decades of graph-algorithm research instead:</p>
-        <ul class="mt-3 space-y-2 text-gray-600 dark:text-gray-400 list-disc pl-5">
-            <li><strong>Icebug:</strong> a columnar fork of NetworKit with <strong>220+ graph algorithms</strong> running directly on LadybugDB's CSR data — centrality, communities, paths, embeddings, no export step.</li>
-            <li><strong>icebug-format:</strong> open Parquet-with-CSR storage — graphs on object storage and in the lakehouse (GraphLake), interoperable with the whole Parquet/Arrow world.</li>
-            <li><strong>NetworkX goes columnar too:</strong> via the <code>nx-arrow</code> and <code>nx-ladybug</code> backends, the same columnar tech reaches Python's most popular graph library — prototype in NetworkX, productionize on LadybugDB.</li>
-        </ul>
+                            <rect class="node-muted" x="530" y="36" width="200" height="64" rx="8"/>
+                            <text class="node-title" x="630" y="63" text-anchor="middle">HelixDB</text>
+                            <text class="node-sub" x="630" y="83" text-anchor="middle">internal engine · Apache 2.0</text>
 
-        <div class="mt-10 p-8 rounded-2xl bg-gradient-to-br from-red-600 to-red-800 text-white text-center">
-            <h2 class="text-2xl font-bold">Try the Cypher-native, MIT-licensed option.</h2>
-            <p class="mt-2 text-red-100">One-command install. Migrate from Kuzu, Neo4j, or HelixDB in minutes.</p>
-            <div class="mt-6 flex flex-col sm:flex-row gap-3 justify-center"><a href="https://docs.ladybugdb.com" class="px-6 py-3 rounded-lg bg-white text-red-700 font-bold hover:bg-gray-100">Get Started</a><a href="https://github.com/LadybugDB/ladybug" class="px-6 py-3 rounded-lg border-2 border-white font-bold hover:bg-white/10">Star on GitHub</a></div>
-        </div>
-        <div class="mt-10 text-sm"><h2 class="font-bold text-lg">Keep comparing</h2><div class="mt-3 grid sm:grid-cols-2 gap-3"><a href="/ladybugdb-vs-neo4j" class="p-4 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 hover:border-red-500 font-medium">LadybugDB vs Neo4j →</a><a href="/ladybugdb-vs-arcadedb" class="p-4 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 hover:border-red-500 font-medium">LadybugDB vs ArcadeDB →</a><a href="/what-is-kuzudb" class="p-4 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 hover:border-red-500 font-medium">What is KuzuDB? →</a><a href="/what-is-a-graph-database" class="p-4 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 hover:border-red-500 font-medium">What is a Graph DB? →</a></div></div>
-    </div></main>
+                            <!-- Divider -->
+                            <line class="divider" x1="10" y1="128" x2="730" y2="128"/>
+
+                            <!-- Track 2: LadybugDB -->
+                            <text class="track-label track-label-accent" x="10" y="156">LADYBUGDB · OPEN GRAPH SUBSTRATE</text>
+                            <rect class="node-box" x="10" y="170" width="200" height="64" rx="8"/>
+                            <text class="node-title" x="110" y="197" text-anchor="middle">Systems of record</text>
+                            <text class="node-sub" x="110" y="217" text-anchor="middle">SQLite, Postgres, Parquet, S3</text>
+
+                            <line class="edge-line-accent" x1="210" y1="202" x2="262" y2="202" marker-end="url(#arrow-accent)"/>
+                            <text class="edge-label" x="236" y="194" text-anchor="middle">attach</text>
+
+                            <rect class="node-accent" x="268" y="170" width="204" height="64" rx="8"/>
+                            <text class="node-title" x="370" y="197" text-anchor="middle">LadybugDB</text>
+                            <text class="node-sub" x="370" y="217" text-anchor="middle">main product · Cypher · MIT</text>
+
+                            <line class="edge-line-accent" x1="472" y1="202" x2="524" y2="202" marker-end="url(#arrow-accent)"/>
+                            <text class="edge-label" x="498" y="194" text-anchor="middle">zero-copy</text>
+
+                            <rect class="node-box" x="530" y="170" width="200" height="64" rx="8"/>
+                            <text class="node-title" x="630" y="197" text-anchor="middle">Apps &amp; analytics</text>
+                            <text class="node-sub" x="630" y="217" text-anchor="middle">Icebug, lbm, Ontobug, agents</text>
+                        </svg>
+                        <figcaption class="mt-2.5 mono text-[12px] leading-relaxed text-gray-500 dark:text-gray-400">
+                            Two responses to the same observation: Helix moved the database behind an application layer, while LadybugDB stays an independent graph substrate that pairs with your existing stores.
+                        </figcaption>
+                    </figure>
+                </section>
+
+                <section class="space-y-5">
+                    <h2 class="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
+                        The contract you actually inherit
+                    </h2>
+                    <p>
+                        Picking a database is rarely just a benchmark decision. You are adopting a multi-year contract: the query language your engineers write, the license your legal counsel approves, and the storage core you will debug at two in the morning.
+                    </p>
+                    <p>
+                        HelixDB moved quickly during its two years as a standalone product, and its most load-bearing contracts moved with it. Alongside two rewrites of the core, the <a href="https://github.com/HelixDB/helix-db/blob/main/LICENSE" class="prose-link">repository license</a> stepped from GPL-3.0 to AGPL-3.0 in May 2025, through a brief closed-source period the team later acknowledged as an early open-source mistake, and on to Apache 2.0 in May 2026. The query surface shifted just as much: the original HelixQL/HQL text language (<span class="inline-code">.hx</span> files, now <a href="https://github.com/HelixDB/hql-v1-docs" class="prose-link">archived as legacy</a>) was retired in v2 in favor of native SDK DSLs in TypeScript, Python, Rust, and Go that serialize to a shared JSON query AST, with an <a href="https://docs.helix-db.com/database/helix-db/query-guides/cypher" class="prose-link">openCypher profile</a> added later alongside native queries.
+                    </p>
+                    <p>
+                        None of that churn was sinister — young startups iterate hard in search of fit, and Apache 2.0 is a clean permissive license. The practical problem is what happens after the pivot. When a database has already rewritten its core twice and its creators explicitly tell the market that the database is no longer their main product, any team embedding it directly has to absorb the maintenance and roadmap risk themselves. If you do rely on HelixDB directly, pinning exact server and SDK versions and isolating queries behind a thin access layer is common sense.
+                    </p>
+                    <p>
+                        LadybugDB makes the opposite bet: boring, durable contracts. The license has been MIT from day one. The query language is Cypher — shared with KuzuDB and Neo4j and tracking ISO GQL — so engineers arrive productive and queries stay portable. The core is a compact (~20MB) portable C++ columnar engine built on VLDB research and KuzuDB’s production lineage: it embeds in-process in Python, Node.js, and Rust, compiles to WebAssembly in the browser, runs natively on iOS and Android, and serves remote clients over Bolt or Arrow-native ADBC.
+                    </p>
+                </section>
+
+                <section class="space-y-5">
+                    <h2 class="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
+                        Storage, filtered vector search, and graph analytics
+                    </h2>
+                    <p>
+                        Even on pure technical capabilities, a few older talking points deserve quiet correction. A prior competitor comparison described LadybugDB as embedded-only, disk-only, and missing range scans. None of those hold. LadybugDB runs in-memory, on disk, or directly over Parquet and object storage via <span class="inline-code">icebug-format</span>; runs embedded or as a Bolt/ADBC server; and serves exact lookups and ordered range scans (<span class="inline-code">gt</span>, <span class="inline-code">gte</span>, <span class="inline-code">lt</span>, <span class="inline-code">lte</span>, <span class="inline-code">between</span>) through Adaptive Radix Tree (ART) indexes — the same sorted index design DuckDB uses for primary keys. HelixDB supports indexed range predicates and in-memory, disk, or object-backed storage as well.
+                    </p>
+                    <p>
+                        Where the engines differ sharply is how they handle vector retrieval and downstream graph analytics. Both fuse graph traversals, vector similarity, and full-text search into one system, but LadybugDB’s vector engine is peer-reviewed and inspectable. Inherited from its KuzuDB lineage, <a href="https://arxiv.org/abs/2506.23397" class="prose-link">NaviX</a> (Sehgal &amp; Salihoğlu, VLDB 2025) is a disk-based HNSW index built directly on the database’s own buffer manager so vectors scale past RAM alongside the graph. Crucially for agentic RAG, its adaptive prefiltering algorithm stays fast across wildly different selectivity and correlation regimes — asking for semantically similar notes restricted by time window and graph neighborhood executes as one indexed Cypher plan via the <a href="https://docs.ladybugdb.com/extensions/vector/" class="prose-link">vector extension</a> (<span class="inline-code">QUERY_VECTOR_INDEX</span>), with a <a href="https://github.com/LadybugDB/ladybug/tree/main/tools/benchmark/navix" class="prose-link">reproducible benchmark harness</a> in the repository. HelixDB ships built-in hybrid search too, but without a published index design or public filtered-search benchmarks to inspect.
+                    </p>
+                    <p>
+                        And once a graph grows past point lookups, retrieval is only half the job — you also want community detection, centrality, paths, and structural diagnostics. Because LadybugDB exposes compressed sparse row (CSR) arrays over Apache Arrow with zero copy, <a href="https://github.com/Ladybug-Memory/icebug" class="prose-link">Icebug</a> (our columnar fork of NetworKit) runs more than 220 graph algorithms directly over the same graph with no export step, while <span class="inline-code">nx-arrow</span> and <span class="inline-code">nx-ladybug</span> bring the same columnar representation to NetworkX. A younger engine with a thin built-in algorithm set leaves that work to application glue.
+                    </p>
+                </section>
+
+                <section class="space-y-5">
+                    <h2 class="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
+                        At a glance
+                    </h2>
+                    <div class="overflow-x-auto -mx-5 px-5 sm:mx-0 sm:px-0">
+                        <table class="w-full text-[14px] leading-relaxed border-collapse">
+                            <thead>
+                                <tr class="border-b border-gray-300 dark:border-gray-700 text-left text-gray-900 dark:text-gray-100">
+                                    <th class="py-3 pr-4 font-semibold w-[22%]">Dimension</th>
+                                    <th class="py-3 px-4 font-semibold w-[39%]">LadybugDB</th>
+                                    <th class="py-3 pl-4 font-semibold w-[39%]">HelixDB</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-200 dark:divide-gray-800 text-gray-600 dark:text-gray-400">
+                                <tr>
+                                    <td class="py-3.5 pr-4 font-medium text-gray-900 dark:text-gray-100 align-top">Primary focus</td>
+                                    <td class="py-3.5 px-4 align-top">Dedicated open-source graph database (KuzuDB successor)</td>
+                                    <td class="py-3.5 pl-4 align-top">Internal storage engine powering Helix Foundry (company moved past DB as main product)</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-3.5 pr-4 font-medium text-gray-900 dark:text-gray-100 align-top">Storage &amp; execution</td>
+                                    <td class="py-3.5 px-4 align-top">Columnar, vectorized CSR in C++; in-memory, disk, Parquet/Arrow/S3 via <span class="inline-code">icebug-format</span></td>
+                                    <td class="py-3.5 pl-4 align-top">Custom Rust row/hybrid store; in-memory, disk, or object storage</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-3.5 pr-4 font-medium text-gray-900 dark:text-gray-100 align-top">Workload model</td>
+                                    <td class="py-3.5 px-4 align-top">Analytical (OLAP) graph &amp; retrieval; pairs with SQLite, Postgres, and lakehouses</td>
+                                    <td class="py-3.5 pl-4 align-top">Positioned as transactional (OLTP) hybrid graph-vector store</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-3.5 pr-4 font-medium text-gray-900 dark:text-gray-100 align-top">Query interface</td>
+                                    <td class="py-3.5 px-4 align-top">Cypher (Neo4j/Kuzu compatible, tracking ISO GQL)</td>
+                                    <td class="py-3.5 pl-4 align-top">Native SDK DSLs (TS, Python, Rust, Go → JSON AST) + openCypher profile; HQL retired</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-3.5 pr-4 font-medium text-gray-900 dark:text-gray-100 align-top">Vector &amp; range search</td>
+                                    <td class="py-3.5 px-4 align-top">NaviX (VLDB ’25) disk HNSW with adaptive prefiltering + ART ordered range indexes</td>
+                                    <td class="py-3.5 pl-4 align-top">Built-in hybrid vector + graph + FTS (no published index paper) + indexed range filters</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-3.5 pr-4 font-medium text-gray-900 dark:text-gray-100 align-top">Graph algorithms</td>
+                                    <td class="py-3.5 px-4 align-top">220+ via Icebug over shared CSR (zero-copy Arrow) + NetworkX backends</td>
+                                    <td class="py-3.5 pl-4 align-top">Minimal built-in set; application-side composition</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-3.5 pr-4 font-medium text-gray-900 dark:text-gray-100 align-top">Deployment</td>
+                                    <td class="py-3.5 px-4 align-top">Embedded, WASM, iOS/Android, Bolt, ADBC, <span class="inline-code">pg_ladybug</span>, OpenAPI &amp; MCP</td>
+                                    <td class="py-3.5 pl-4 align-top">Embedded Rust, local server, managed cloud / Foundry</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-3.5 pr-4 font-medium text-gray-900 dark:text-gray-100 align-top">License history</td>
+                                    <td class="py-3.5 px-4 align-top">MIT (unchanged)</td>
+                                    <td class="py-3.5 pl-4 align-top">Apache 2.0 (after GPL-3.0 → AGPL-3.0 → brief closed period → Apache 2.0)</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <section class="space-y-5">
+                    <h2 class="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
+                        How to choose
+                    </h2>
+                    <p>
+                        If what you actually want is a turnkey ontology product that connects Postgres, Stripe, Slack, and PDFs so agents can ask questions with citations, look at Helix Foundry on its own terms — that is where the Helix team is putting its energy now. And if you already have a codebase running happily on HelixDB’s Apache 2.0 release for write-heavy transactional hybrid search and have no need for columnar analytics, there is no reason to panic-migrate tomorrow; just pin your versions and budget for maintaining what the upstream company no longer treats as its main product.
+                    </p>
+                    <p>
+                        If you are choosing a graph database today — to embed inside an agent harness, power regulated-industry retrieval in law, medicine, or finance, or run analytical traversals and graph algorithms over data that already lives in SQLite, Postgres, or a lakehouse — pick the engine whose maintainers are still betting on the database itself. LadybugDB gives you an MIT license that has not moved, Cypher queries your team already knows, peer-reviewed NaviX vector retrieval, more than two hundred zero-copy algorithms in Icebug, and a ~20MB native binary that runs everywhere from a browser tab to a lakehouse.
+                    </p>
+                </section>
+
+            </div>
+
+            <footer class="mt-16 pt-10 border-t border-gray-200 dark:border-gray-800">
+                <p class="text-[15.5px] text-gray-600 dark:text-gray-400 mb-6">
+                    Ready to try an embedded graph substrate that stays open and pairs with your existing stack?
+                </p>
+                <div class="flex flex-wrap gap-3">
+                    <a href="https://docs.ladybugdb.com" class="inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-red-600 text-white text-sm font-semibold hover:bg-red-700 transition-colors">
+                        Get Started →
+                    </a>
+                    <a href="https://ladybugmem.ai/vision/" class="inline-flex items-center justify-center px-5 py-2.5 rounded-lg border border-gray-300 dark:border-gray-700 text-gray-800 dark:text-gray-200 text-sm font-semibold hover:border-red-600 hover:text-red-600 dark:hover:border-red-400 dark:hover:text-red-400 transition-colors">
+                        Read the Vision
+                    </a>
+                    <a href="https://github.com/LadybugDB/ladybug" class="inline-flex items-center justify-center px-5 py-2.5 rounded-lg border border-gray-300 dark:border-gray-700 text-gray-800 dark:text-gray-200 text-sm font-semibold hover:border-red-600 hover:text-red-600 dark:hover:border-red-400 dark:hover:text-red-400 transition-colors">
+                        GitHub
+                    </a>
+                </div>
+
+                <div class="mt-12 pt-8 border-t border-gray-200 dark:border-gray-800">
+                    <h2 class="mono text-[12px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Keep comparing</h2>
+                    <div class="mono mt-3 text-[13px] leading-loose text-gray-600 dark:text-gray-400">
+                        <a href="/ladybugdb-vs-neo4j" class="block hover:text-red-700 dark:hover:text-red-400">LadybugDB vs Neo4j <span class="text-gray-400 dark:text-gray-600">— embedded columnar MIT vs server cluster</span></a>
+                        <a href="/ladybugdb-vs-falkordb" class="block hover:text-red-700 dark:hover:text-red-400">LadybugDB vs FalkorDB <span class="text-gray-400 dark:text-gray-600">— disk-columnar vs in-memory Redis-protocol</span></a>
+                        <a href="/ladybugdb-vs-arcadedb" class="block hover:text-red-700 dark:hover:text-red-400">LadybugDB vs ArcadeDB <span class="text-gray-400 dark:text-gray-600">— CSR specialist vs multi-model generalist</span></a>
+                        <a href="/what-is-kuzudb" class="block hover:text-red-700 dark:hover:text-red-400">What is KuzuDB? <span class="text-gray-400 dark:text-gray-600">— lineage and migration path</span></a>
+                    </div>
+                </div>
+            </footer>
+        </article>
+    </main>
+
     <footer class="border-t border-gray-200 dark:border-gray-800">
-        <div class="max-w-6xl mx-auto px-5 py-6 flex flex-col sm:flex-row gap-2 sm:items-center justify-between mono text-[12px] text-gray-500 dark:text-gray-500">
+        <div class="max-w-[760px] mx-auto px-5 py-6 flex flex-col sm:flex-row gap-2 sm:items-center justify-between mono text-[12px] text-gray-500 dark:text-gray-500">
             <span>© 2026 LadybugDB · <a href="https://ladybugmem.ai" class="underline hover:text-red-700 dark:hover:text-red-400">Ladybug Memory</a></span>
             <span>
                 <a href="https://x.com/lbugdb" class="hover:text-red-700 dark:hover:text-red-400">x</a> /
@@ -165,7 +395,8 @@
             </span>
         </div>
     </footer>
-<script>
+
+    <script>
         const themeToggle = document.getElementById('themeToggle');
         const html = document.documentElement;
         themeToggle.addEventListener('click', () => {
