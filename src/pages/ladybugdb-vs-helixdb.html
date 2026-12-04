@@ -16,7 +16,7 @@
     </script>
     <script type="application/ld+json">
     {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
-      {"@type":"Question","name":"What is the main difference between LadybugDB and HelixDB today?","acceptedAnswer":{"@type":"Answer","text":"The biggest difference is no longer just storage layout — it is product focus. Helix's co-founder Xavier Cochran announced that the company moved past HelixDB as its main product after two years and two core rewrites to build Helix Foundry, an ontology application powered by HelixDB under the hood. LadybugDB remains a dedicated open-source embedded columnar graph database (MIT, Cypher, NaviX vector search) designed to pair with existing systems of record like SQLite, Postgres, Parquet, and cloud lakehouses."}},
+      {"@type":"Question","name":"What is the main difference between LadybugDB and HelixDB today?","acceptedAnswer":{"@type":"Answer","text":"The biggest difference is no longer just storage layout — it is how each company treats the database. Helix's co-founder Xavier Cochran announced that Helix moved past HelixDB as its main product after two years and two core rewrites to build Helix Foundry, an ontology application powered by HelixDB under the hood. Ladybug Memory, Inc. also has an agent memory product as its main commercial bet, but remains equally committed to making LadybugDB succeed as an open embedded columnar graph database (MIT, Cypher, NaviX vector search) — because community goodwill, distribution, and reach strengthen the agent memory product too."}},
       {"@type":"Question","name":"Is HelixDB still open source and available?","acceptedAnswer":{"@type":"Answer","text":"Yes. HelixDB remains open source under Apache 2.0 and still powers Helix Foundry internally. However, its creators have explicitly shifted their primary focus from selling a standalone database to building Foundry, and the database previously went through two core rewrites, multiple license changes (GPL-3.0 to AGPL-3.0 to a brief closed-source period to Apache 2.0), and the deprecation of HelixQL/HQL in favor of SDK DSLs and an openCypher profile."}},
       {"@type":"Question","name":"How do LadybugDB and HelixDB compare on graph + vector search?","acceptedAnswer":{"@type":"Answer","text":"Both combine graph traversal, vector similarity, and full-text search in a single engine. LadybugDB's vector search uses NaviX (Sehgal & Salihoglu, VLDB 2025), a peer-reviewed disk-based HNSW index on the engine's buffer manager with adaptive prefiltering for filtered search, queryable directly in Cypher with a public benchmark harness. HelixDB provides built-in hybrid vector, graph, and full-text search without a published index paper or public filtered-search benchmark suite."}},
       {"@type":"Question","name":"How should I choose between LadybugDB and HelixDB?","acceptedAnswer":{"@type":"Answer","text":"If you want a hosted ontology layer over Postgres, Stripe, Slack, and PDFs, evaluate Helix Foundry on its own terms. If you are choosing a standalone or embedded graph database to build on — for agentic memory, knowledge graphs, regulated workloads, or analytical traversals alongside SQLite, Postgres, or a lakehouse — choose LadybugDB for its dedicated database roadmap, MIT license, Cypher portability, peer-reviewed NaviX retrieval, and 220+ Icebug graph algorithms."}}
@@ -140,7 +140,7 @@
                     LadybugDB vs HelixDB
                 </h1>
                 <p class="mt-4 text-xl leading-relaxed text-gray-600 dark:text-gray-400">
-                    For two years, LadybugDB and HelixDB looked like rival bets on the same idea: an embedded graph-and-vector engine for AI applications. Then Helix’s founders moved past the database as their main product. Why they did — and why LadybugDB did not — is the real comparison.
+                    For two years, LadybugDB and HelixDB looked like rival bets on the same idea: an embedded graph-and-vector engine for AI applications. Then Helix’s founders moved past the database as their main product. Why they walked away from the database — and why Ladybug Memory is still betting big on LadybugDB alongside its agent memory product — is the real comparison.
                 </p>
             </header>
 
@@ -167,7 +167,7 @@
                         </figcaption>
                     </figure>
                     <p>
-                        That takes genuine honesty to say in public, and it clarifies the decision for every engineering team evaluating the two projects. HelixDB has not vanished — the repository remains open source under Apache 2.0, and Foundry still runs on it under the hood. What changed is the company’s center of gravity. You are no longer choosing between two dedicated database companies making symmetrical bets. You are choosing between an open graph substrate whose maintainers are still betting everything on the database, and an engine that has become the internal storage layer of an application pivot.
+                        That takes genuine honesty to say in public, and it clarifies the decision for every engineering team evaluating the two projects. HelixDB has not vanished — the repository remains open source under Apache 2.0, and Foundry still runs on it under the hood. What changed is the company’s commitment to the database as a standalone product. Both teams actually arrived at a similar conclusion about the application layer: Ladybug Memory, Inc. is also building an agent memory product as its main commercial bet. The difference is what each company chose to do with the database underneath. Where Helix moved past HelixDB, Ladybug Memory is still betting big on LadybugDB itself — equally committed to making the database succeed, because the community goodwill, distribution, and reach of a thriving open graph engine make the agent memory product stronger too.
                     </p>
                 </section>
 
@@ -233,7 +233,7 @@
 
                             <rect class="node-accent" x="268" y="170" width="204" height="64" rx="8"/>
                             <text class="node-title" x="370" y="197" text-anchor="middle">LadybugDB</text>
-                            <text class="node-sub" x="370" y="217" text-anchor="middle">main product · Cypher · MIT</text>
+                            <text class="node-sub" x="370" y="217" text-anchor="middle">open substrate · Cypher · MIT</text>
 
                             <line class="edge-line-accent" x1="472" y1="202" x2="524" y2="202" marker-end="url(#arrow-accent)"/>
                             <text class="edge-label" x="498" y="194" text-anchor="middle">zero-copy</text>
@@ -297,7 +297,7 @@
                             <tbody class="divide-y divide-gray-200 dark:divide-gray-800 text-gray-600 dark:text-gray-400">
                                 <tr>
                                     <td class="py-3.5 pr-4 font-medium text-gray-900 dark:text-gray-100 align-top">Primary focus</td>
-                                    <td class="py-3.5 px-4 align-top">Dedicated open-source graph database (KuzuDB successor)</td>
+                                    <td class="py-3.5 px-4 align-top">First-class open-source graph substrate (KuzuDB successor), actively invested in alongside Ladybug Memory’s agent memory product</td>
                                     <td class="py-3.5 pl-4 align-top">Internal storage engine powering Helix Foundry (company moved past DB as main product)</td>
                                 </tr>
                                 <tr>
@@ -348,7 +348,7 @@
                         If what you actually want is a turnkey ontology product that connects Postgres, Stripe, Slack, and PDFs so agents can ask questions with citations, look at Helix Foundry on its own terms — that is where the Helix team is putting its energy now. And if you already have a codebase running happily on HelixDB’s Apache 2.0 release for write-heavy transactional hybrid search and have no need for columnar analytics, there is no reason to panic-migrate tomorrow; just pin your versions and budget for maintaining what the upstream company no longer treats as its main product.
                     </p>
                     <p>
-                        If you are choosing a graph database today — to embed inside an agent harness, power regulated-industry retrieval in law, medicine, or finance, or run analytical traversals and graph algorithms over data that already lives in SQLite, Postgres, or a lakehouse — pick the engine whose maintainers are still betting on the database itself. LadybugDB gives you an MIT license that has not moved, Cypher queries your team already knows, peer-reviewed NaviX vector retrieval, more than two hundred zero-copy algorithms in Icebug, and a ~20MB native binary that runs everywhere from a browser tab to a lakehouse.
+                        If you are choosing a graph database today — to embed inside an agent harness, power regulated-industry retrieval in law, medicine, or finance, or run analytical traversals and graph algorithms over data that already lives in SQLite, Postgres, or a lakehouse — pick the engine whose maintainers are still betting big on the database itself. LadybugDB gives you an MIT license that has not moved, Cypher queries your team already knows, peer-reviewed NaviX vector retrieval, more than two hundred zero-copy algorithms in Icebug, and a ~20MB native binary that runs everywhere from a browser tab to a lakehouse.
                     </p>
                 </section>
 
