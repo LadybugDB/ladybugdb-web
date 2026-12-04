@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>What Is DuckDB for Graphs? DuckDB / DuckPGQ vs LadybugDB | LadybugDB</title>
+    <meta name="description" content="What is DuckDB for graphs? DuckDB supports graph queries via DuckPGQ — but how well does it run them? Transactional correctness testing, LSQB, and LDBC SNB benchmarks comparing DuckDB/DuckPGQ and LadybugDB.">
+    <meta name="keywords" content="duckdb for graphs, what is duckdb for graphs, duckpgq vs ladybugdb, duckdb graph queries, duckdb vs ladybugdb, duckpgq bugs, lsqb benchmark, ldbc snb benchmark, embedded graph database">
+    <link rel="canonical" href="https://ladybugdb.com/duckdb-for-graphs">
+    <meta property="og:title" content="What Is DuckDB for Graphs?">
+    <meta property="og:description" content="DuckDB supports graph queries via DuckPGQ. Here is what happens when you actually test transactional correctness, count-only LSQB joins, and multi-hop LDBC SNB workloads against LadybugDB.">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://ladybugdb.com/duckdb-for-graphs">
+    <script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"Article","headline":"What is DuckDB for graphs?","datePublished":"2026-12-04","dateModified":"2026-12-04","description":"An engineering comparison of DuckDB + DuckPGQ and LadybugDB covering transactional correctness, LSQB count-only subgraph queries, and LDBC SNB SF1 multi-hop and complex graph benchmarks.","author":{"@type":"Organization","name":"LadybugDB","url":"https://ladybugdb.com"},"publisher":{"@type":"Organization","name":"LadybugDB"},"mainEntityOfPage":"https://ladybugdb.com/duckdb-for-graphs"}
+    </script>
+    <script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+      {"@type":"Question","name":"What is DuckDB for graphs?","acceptedAnswer":{"@type":"Answer","text":"DuckDB for graphs refers to an embedded, columnar, vectorized, MIT-licensed graph database with DuckDB-style zero-ops ergonomics. While DuckDB itself offers a community SQL/PGQ extension (DuckPGQ) over flat tables, LadybugDB applies the DuckDB architecture natively to property graphs with persistent CSR adjacency lists, factorized execution, Cypher, NaviX vector search, and 220+ Icebug graph algorithms."}},
+      {"@type":"Question","name":"How well does DuckDB's DuckPGQ extension run graph queries?","acceptedAnswer":{"@type":"Answer","text":"DuckPGQ's fixed-length MATCH queries rewrite directly to DuckDB SQL joins and behave safely under MVCC. However, every query that uses DuckPGQ's ephemeral per-query CSR — variable-length paths, ANY SHORTEST, reachability, and graph algorithms — indexes C arrays by raw DuckDB storage rowids without bounds checks and hardcodes CSR id 0. Reproducible tests trigger process segfaults on transactional INSERT + path queries, permanent database-invalidating crashes after a single DELETE, and internal errors when unioning two path queries."}},
+      {"@type":"Question","name":"How do DuckDB/DuckPGQ and LadybugDB compare on graph benchmarks?","acceptedAnswer":{"@type":"Answer","text":"Across three public workloads: on LSQB (unofficial count-only subgraph patterns), DuckDB 2.0.1 is faster on 7 smaller flat-join queries while Ladybug 0.23.1 is 14.98x faster on Q6 (285.5M rows) and 44.01x faster on Q9 (268.8M rows) where many-to-many joins explode. On 30 custom multi-hop queries over LDBC SNB SF1 (graph-benchmark-ldbc), Ladybug 0.23.0 beats DuckPGQ 1.5.6 on 22 of 30 queries (1.65x geometric-mean speedup). On 14 complex interactive graph queries with shortest paths and optional matches (graph-benchmark-ldbc-complex), DuckPGQ is absent while Ladybug passes all 14 golden answers and is up to 24x faster than Neo4j."}},
+      {"@type":"Question","name":"Can I use DuckDB and LadybugDB together?","acceptedAnswer":{"@type":"Answer","text":"Yes. LadybugDB includes a built-in duckdb extension that attaches a DuckDB database directly so you can join relational tables in DuckDB with property-graph traversals in LadybugDB without moving your tabular data."}}
+    ]}
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="llms" href="/llms.txt" type="text/plain">
+    <link rel="llms-full" href="/llms-full.txt" type="text/plain">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="/tailwind-config.js"></script>
+    <style>
+        html { scroll-behavior: smooth; }
+        body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+        .mono { font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+        a { text-decoration-thickness: 1px; text-underline-offset: 3px; }
+        .prose-link {
+            color: #dc2626;
+            text-decoration: underline;
+            text-decoration-color: #fca5a5;
+            text-underline-offset: 4px;
+            font-weight: 500;
+            transition: text-decoration-color 0.16s ease, color 0.16s ease;
+        }
+        .prose-link:hover { text-decoration-color: #dc2626; }
+        .dark .prose-link { color: #f87171; text-decoration-color: #7f1d1d; }
+        .dark .prose-link:hover { text-decoration-color: #f87171; }
+        .inline-code {
+            font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 0.87em;
+            padding: 0.1em 0.35em;
+            border-radius: 4px;
+            background: #f3f4f6;
+            color: #111827;
+        }
+        .dark .inline-code { background: #1f2937; color: #f3f4f6; }
+        .essay-quote {
+            border-left: 3px solid rgba(220, 38, 38, 0.55);
+            background: #f3f4f6;
+            padding: 1.25rem 1.5rem;
+            border-radius: 0 8px 8px 0;
+        }
+        .dark .essay-quote {
+            border-left-color: rgba(248, 113, 113, 0.55);
+            background: #111827;
+        }
+        .codeblock {
+            background: #f3f4f6;
+            color: #111827;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 12.5px;
+            line-height: 1.65;
+            padding: 1rem 1.25rem;
+            overflow-x: auto;
+        }
+        .dark .codeblock { background: #111827; border-color: #1f2937; color: #e5e7eb; }
+        .codeblock .c { color: #6b7280; }
+        .dark .codeblock .c { color: #9ca3af; }
+        .codeblock .k { color: #b91c1c; font-weight: 500; }
+        .dark .codeblock .k { color: #f87171; }
+        .codeblock .s { color: #15803d; }
+        .dark .codeblock .s { color: #86efac; }
+        .num { font-variant-numeric: tabular-nums; }
+        .arch-diagram {
+            --d-surface: #ffffff;
+            --d-sunken: #f3f4f6;
+            --d-ink: #111827;
+            --d-ink-2: #6b7280;
+            --d-border: #d1d5db;
+            --d-hair: #e5e7eb;
+            --d-accent: #b91c1c;
+            --d-accent-soft: rgba(185, 28, 28, 0.05);
+            --d-accent-border: rgba(185, 28, 28, 0.5);
+        }
+        .dark .arch-diagram {
+            --d-surface: #111827;
+            --d-sunken: #0f172a;
+            --d-ink: #f3f4f6;
+            --d-ink-2: #9ca3af;
+            --d-border: #374151;
+            --d-hair: #1f2937;
+            --d-accent: #f87171;
+            --d-accent-soft: rgba(248, 113, 113, 0.08);
+            --d-accent-border: rgba(248, 113, 113, 0.5);
+        }
+        .arch-diagram .node-box { fill: var(--d-surface); stroke: var(--d-border); stroke-width: 1.25; }
+        .arch-diagram .node-muted { fill: var(--d-sunken); stroke: var(--d-border); stroke-width: 1.25; stroke-dasharray: 4 3; }
+        .arch-diagram .node-accent { fill: var(--d-accent-soft); stroke: var(--d-accent-border); stroke-width: 1.5; }
+        .arch-diagram .node-title { fill: var(--d-ink); font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 600; }
+        .arch-diagram .node-sub { fill: var(--d-ink-2); font-family: 'Inter', sans-serif; font-size: 10.5px; }
+        .arch-diagram .track-label { fill: var(--d-ink-2); font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.05em; }
+        .arch-diagram .track-label-accent { fill: var(--d-accent); }
+        .arch-diagram .edge-line { stroke: var(--d-border); stroke-width: 1.25; fill: none; }
+        .arch-diagram .edge-line-accent { stroke: var(--d-accent-border); stroke-width: 1.25; fill: none; }
+        .arch-diagram .divider { stroke: var(--d-hair); stroke-width: 1; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-900 dark:bg-gray-950 dark:text-gray-100 transition-colors duration-300 antialiased">
+
+    <header class="border-b border-gray-200 dark:border-gray-800">
+        <div class="max-w-[760px] mx-auto px-5 h-16 flex items-center justify-between">
+            <a href="/" class="flex items-center gap-2">
+                <svg class="w-8 h-8" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <ellipse cx="100" cy="110" rx="60" ry="70" fill="#b91c1c"/>
+                    <circle cx="100" cy="50" r="25" fill="#1c1917"/>
+                    <circle cx="70" cy="80" r="10" fill="#1c1917"/>
+                    <circle cx="65" cy="110" r="12" fill="#1c1917"/>
+                    <circle cx="70" cy="145" r="10" fill="#1c1917"/>
+                    <circle cx="130" cy="80" r="10" fill="#1c1917"/>
+                    <circle cx="135" cy="110" r="12" fill="#1c1917"/>
+                    <circle cx="130" cy="145" r="10" fill="#1c1917"/>
+                </svg>
+                <span class="mono font-semibold text-[15px] tracking-tight text-gray-900 dark:text-gray-200">LadybugDB</span>
+                <span class="mono text-[11px] px-1.5 py-0.5 rounded border border-gray-300 dark:border-gray-700 text-gray-500 dark:text-gray-400">v0.22.1</span>
+            </a>
+            <nav class="flex items-center gap-1 mono text-[13px] text-gray-500 dark:text-gray-400">
+                <a href="https://docs.ladybugdb.com" class="px-1.5 hover:text-red-700 dark:hover:text-red-400">docs</a><span class="select-none">/</span>
+                <a href="https://blog.ladybugdb.com" class="px-1.5 hover:text-red-700 dark:hover:text-red-400">blog</a><span class="select-none hidden sm:inline">/</span>
+                <a href="/comparisons" class="px-1.5 text-red-700 dark:text-red-400 hidden sm:inline">comparisons</a><span class="select-none">/</span>
+                <a href="/why" class="px-1.5 hover:text-red-700 dark:hover:text-red-400">why</a><span class="select-none">/</span>
+                <a href="https://github.com/LadybugDB/ladybug" class="px-1.5 hover:text-red-700 dark:hover:text-red-400">github</a>
+                <button id="themeToggle" class="ml-2 px-1.5 hover:text-red-700 dark:hover:text-red-400" aria-label="Toggle theme">◐</button>
+            </nav>
+        </div>
+    </header>
+
+    <main class="pt-12 pb-20">
+        <article class="max-w-[760px] mx-auto px-5">
+            <header class="mb-12 pb-8 border-b border-gray-200 dark:border-gray-800">
+                <p class="mono text-[12px] text-gray-500 dark:text-gray-400 mb-4">
+                    <a href="/comparisons" class="hover:text-red-700 dark:hover:text-red-400">comparisons</a>
+                    <span class="mx-1.5 text-gray-300 dark:text-gray-700">/</span>
+                    <span>duckdb &amp; duckpgq vs ladybugdb</span>
+                </p>
+                <h1 class="text-4xl md:text-[42px] font-bold tracking-tight leading-[1.12] text-gray-900 dark:text-gray-100">
+                    What is DuckDB for graphs?
+                </h1>
+                <p class="mt-4 text-xl leading-relaxed text-gray-600 dark:text-gray-400">
+                    Search for “DuckDB for graphs” and DuckDB’s own documentation answers first: DuckDB supports graph queries. On paper, that sounds like the end of the search. In practice, running real graph workloads on DuckDB and DuckPGQ exposes two hard realities — one about transactional correctness, and one about what happens when graph traversals stop looking like flat SQL joins.
+                </p>
+            </header>
+
+            <div class="space-y-12 text-[17px] leading-[1.8] text-gray-700 dark:text-gray-300">
+
+                <section class="space-y-5">
+                    <h2 class="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
+                        The promise — and what DuckDB actually runs
+                    </h2>
+                    <p>
+                        DuckDB earned its reputation the hard way. It proved that an embedded, single-file, MIT-licensed columnar engine with vectorized execution could chew through analytical queries on a laptop faster than clusters that cost ten times as much to run. So when teams start working with connected data — social networks, fraud rings, knowledge graphs, agent memory — the first question they type into a search bar is completely natural: <em>what is DuckDB for graphs?</em>
+                    </p>
+                    <p>
+                        Right near the top of the results sits <a href="https://duckdb.org/community_extensions/extensions/duckpgq" class="prose-link">duckdb.org</a>:
+                    </p>
+                    <figure class="my-7">
+                        <blockquote class="essay-quote text-[16.5px] leading-[1.7] text-gray-800 dark:text-gray-200">
+                            <p>
+                                “DuckDB supports graph queries. Graph queries allow you to find patterns and paths in connected data, such as social networks, financial transactions, or knowledge graphs, using a visual, intuitive syntax.”
+                            </p>
+                        </blockquote>
+                        <figcaption class="mt-2.5 mono text-[12px] text-gray-500 dark:text-gray-400">
+                            DuckDB documentation, via the <a href="https://duckpgq.org/" class="underline hover:text-red-700 dark:hover:text-red-400">DuckPGQ</a> community extension
+                        </figcaption>
+                    </figure>
+                    <p>
+                        It is an appealing pitch. Install a community extension (<span class="inline-code">INSTALL duckpgq FROM community</span>), declare a SQL:2023 property graph view over your regular DuckDB tables, and write <span class="inline-code">GRAPH_TABLE (... MATCH ...)</span> right inside SQL. No second database, no new file format, no migration.
+                    </p>
+                    <p>
+                        The catch is how DuckPGQ executes what you write. Under the hood, every graph query splits down one of two completely different paths. Fixed-length <span class="inline-code">MATCH</span> patterns are rewritten by <span class="inline-code">PGQMatchFunction::MatchBindReplace</span> into ordinary DuckDB SQL joins — they inherit DuckDB’s relational optimizer and MVCC snapshot isolation because they <em>are</em> just SQL joins. Everything else — variable-length traversals, <span class="inline-code">ANY SHORTEST</span>, reachability, weakly connected components, PageRank, clustering — cannot be lowered into flat joins. For every one of those queries, DuckPGQ scans your tables to construct an ephemeral in-memory Compressed Sparse Row (CSR) structure on the fly, runs path traversal against it, and throws the CSR away when the query finishes.
+                    </p>
+
+                    <figure class="my-8">
+                        <svg class="arch-diagram w-full h-auto" viewBox="0 0 740 304" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Architectural comparison between DuckDB with DuckPGQ splitting fixed joins from an ephemeral raw-rowid CSR, and LadybugDB executing natively over persistent columnar CSR storage.">
+                            <defs>
+                                <marker id="arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                    <path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="var(--d-border)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                                </marker>
+                                <marker id="arrow-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                    <path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="var(--d-accent-border)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                                </marker>
+                            </defs>
+
+                            <!-- Track 1: DuckDB + DuckPGQ -->
+                            <text class="track-label" x="10" y="22">DUCKDB + DUCKPGQ · EXTENSION OVER RELATIONAL TABLES</text>
+
+                            <rect class="node-box" x="10" y="68" width="180" height="64" rx="8"/>
+                            <text class="node-title" x="100" y="95" text-anchor="middle">DuckDB tables</text>
+                            <text class="node-sub" x="100" y="115" text-anchor="middle">MVCC · raw storage rowid</text>
+
+                            <path class="edge-line" d="M 190 92 H 214 Q 224 92 224 82 V 76 Q 224 66 234 66 H 248" marker-end="url(#arrow-muted)"/>
+                            <path class="edge-line" d="M 190 108 H 214 Q 224 108 224 118 V 124 Q 224 134 234 134 H 248" marker-end="url(#arrow-muted)"/>
+
+                            <rect class="node-box" x="254" y="38" width="224" height="56" rx="8"/>
+                            <text class="node-title" x="366" y="62" text-anchor="middle">Fixed-length MATCH</text>
+                            <text class="node-sub" x="366" y="81" text-anchor="middle">rewritten to SQL joins</text>
+
+                            <line class="edge-line" x1="478" y1="66" x2="522" y2="66" marker-end="url(#arrow-muted)"/>
+
+                            <rect class="node-box" x="528" y="38" width="202" height="56" rx="8"/>
+                            <text class="node-title" x="629" y="62" text-anchor="middle">Snapshot-safe</text>
+                            <text class="node-sub" x="629" y="81" text-anchor="middle">flat relational execution</text>
+
+                            <rect class="node-muted" x="254" y="106" width="224" height="56" rx="8"/>
+                            <text class="node-title" x="366" y="130" text-anchor="middle">Paths &amp; graph algos</text>
+                            <text class="node-sub" x="366" y="149" text-anchor="middle">ephemeral CSR · raw rowid · id=0</text>
+
+                            <line class="edge-line" x1="478" y1="134" x2="522" y2="134" marker-end="url(#arrow-muted)"/>
+
+                            <rect class="node-muted" x="528" y="106" width="202" height="56" rx="8"/>
+                            <text class="node-title" x="629" y="130" text-anchor="middle">Breaks on mutations</text>
+                            <text class="node-sub" x="629" y="149" text-anchor="middle">segfaults &amp; rowid-hole crashes</text>
+
+                            <!-- Divider -->
+                            <line class="divider" x1="10" y1="188" x2="730" y2="188"/>
+
+                            <!-- Track 2: LadybugDB -->
+                            <text class="track-label track-label-accent" x="10" y="214">LADYBUGDB · NATIVE COLUMNAR GRAPH ENGINE</text>
+
+                            <rect class="node-box" x="10" y="228" width="210" height="64" rx="8"/>
+                            <text class="node-title" x="115" y="255" text-anchor="middle">Columnar + persistent CSR</text>
+                            <text class="node-sub" x="115" y="275" text-anchor="middle">native adjacency · logical IDs</text>
+
+                            <line class="edge-line-accent" x1="220" y1="260" x2="264" y2="260" marker-end="url(#arrow-accent)"/>
+
+                            <rect class="node-accent" x="270" y="228" width="210" height="64" rx="8"/>
+                            <text class="node-title" x="375" y="255" text-anchor="middle">Factorized Cypher engine</text>
+                            <text class="node-sub" x="375" y="275" text-anchor="middle">vectorized · ACID · WCOJ</text>
+
+                            <line class="edge-line-accent" x1="480" y1="260" x2="524" y2="260" marker-end="url(#arrow-accent)"/>
+
+                            <rect class="node-box" x="530" y="228" width="200" height="64" rx="8"/>
+                            <text class="node-title" x="630" y="255" text-anchor="middle">Full graph workloads</text>
+                            <text class="node-sub" x="630" y="275" text-anchor="middle">paths, NaviX, Icebug, DuckDB</text>
+                        </svg>
+                        <figcaption class="mt-2.5 mono text-[12px] leading-relaxed text-gray-500 dark:text-gray-400">
+                            DuckPGQ lowers fixed patterns to SQL joins and builds an ephemeral raw-rowid CSR for paths; LadybugDB stores and queries persistent columnar CSR natively.
+                        </figcaption>
+                    </figure>
+                </section>
+
+                <section class="space-y-5">
+                    <h2 class="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
+                        First, correctness: what happens when the graph changes
+                    </h2>
+                    <p>
+                        Before looking at millisecond timings, a database has to survive ordinary SQL transactions. We ran standard MVCC probes — own-write visibility, rollback atomicity, delete visibility, and repeat-query consistency — against DuckPGQ on a three-node graph (<span class="inline-code">Person(1..3)</span>, <span class="inline-code">Knows(1→2, 2→3)</span>), comparing every PGQ query against plain SQL in the same transaction.
+                    </p>
+                    <p>
+                        Fixed-length <span class="inline-code">MATCH</span> passed every probe, because DuckPGQ simply rewrites it into DuckDB joins. But every query that touched DuckPGQ’s ephemeral CSR — variable-length paths, <span class="inline-code">ANY SHORTEST</span>, reachability, and graph algorithms — failed under ordinary mutations. The root cause is architectural: <span class="inline-code">CreateCsrVertexFunction</span> indexes C arrays directly with DuckDB’s raw storage <span class="inline-code">rowid</span> (<span class="inline-code">csr-&gt;v[src+2] = cnt</span>) with no bounds checking, assuming <span class="inline-code">rowid</span> is always dense in <span class="inline-code">[0, count)</span>. DuckDB’s MVCC storage never promises that invariant.
+                    </p>
+                    <p>
+                        Uncommitted rows inside a transaction receive temporary rowids around <span class="inline-code">2^55</span> (<span class="inline-code">36028797018960000</span>). Insert a vertex inside <span class="inline-code">BEGIN</span> and run a shortest-path query — the most basic “create node, traverse from it” application pattern — and the unchecked array write immediately kills the database process with a segmentation fault.
+                    </p>
+                    <p>
+                        Deleting a vertex is even worse because it requires no open transaction at all. A committed <span class="inline-code">DELETE FROM Person WHERE id = 2</span> leaves rowids <span class="inline-code">{0, 2}</span> with <span class="inline-code">count = 2</span>. Every subsequent path query allocates a vector of size 2, indexes position 2, throws <span class="inline-code">INTERNAL Error: Attempted to access index 2 within vector of size 2</span>, and fatally invalidates the database handle, forcing a restart. Running <span class="inline-code">VACUUM Person</span> does not compact rowids — the table remains permanently broken for path queries until you rebuild it from scratch.
+                    </p>
+<pre class="codeblock my-6"><code><span class="c">-- 1. Transactional INSERT + path query → process segfault</span>
+<span class="k">BEGIN</span>;
+<span class="k">INSERT INTO</span> Person <span class="k">VALUES</span> (4, <span class="s">'Dave'</span>);  <span class="c">-- txn-local rowid ≈ 2^55</span>
+<span class="k">SELECT</span> count(*) <span class="k">FROM</span> GRAPH_TABLE (
+    pg <span class="k">MATCH</span> p = <span class="k">ANY SHORTEST</span> (a:Person)-[k:Knows]-&gt;{1,3}(b:Person)
+    <span class="k">COLUMNS</span> (a.name <span class="k">AS</span> an, b.name <span class="k">AS</span> bn)
+);
+<span class="c">-- Result: Segmentation fault in CreateCsrVertexFunction (process dead)</span>
+
+<span class="c">-- 2. Committed DELETE + path query → permanent crash &amp; DB invalidation</span>
+<span class="k">DELETE FROM</span> Person <span class="k">WHERE</span> id = 2;       <span class="c">-- leaves rowid hole {0, 2}, count = 2</span>
+<span class="k">DELETE FROM</span> Knows  <span class="k">WHERE</span> src = 1;
+<span class="k">SELECT</span> count(*) <span class="k">FROM</span> GRAPH_TABLE (
+    pg <span class="k">MATCH</span> p = <span class="k">ANY SHORTEST</span> (a:Person)-[k:Knows]-&gt;{1,3}(b:Person)
+    <span class="k">COLUMNS</span> (a.name <span class="k">AS</span> an, b.name <span class="k">AS</span> bn)
+);
+<span class="c">-- Result: INTERNAL Error: Attempted to access index 2 within vector of size 2</span>
+<span class="c">-- Result: FATAL: database invalidated, must restart (VACUUM does not fix)</span></code></pre>
+                    <p>
+                        Two more defects surface even without deleting vertices. Every generated CSR fragment hardcodes CSR ID <span class="inline-code">0</span> (<span class="inline-code">create_csr_vertex(0, …)</span>), so combining two path queries in one statement with <span class="inline-code">UNION ALL</span> double-appends edges into the same fixed-size vector and throws an internal error — even on read-only, committed, hole-free tables. And an uncommitted edge-only insert avoids the segfault (vertex rowids remain dense) only to leak the transient storage rowid (<span class="inline-code">[0, 36028797018960000, 2]</span>) straight to the client via <span class="inline-code">element_id(p)</span>.
+                    </p>
+
+                    <div class="overflow-x-auto -mx-5 px-5 sm:mx-0 sm:px-0 my-6">
+                        <table class="w-full text-[14px] leading-relaxed border-collapse">
+                            <thead>
+                                <tr class="border-b border-gray-300 dark:border-gray-700 text-left text-gray-900 dark:text-gray-100">
+                                    <th class="py-3 pr-4 font-semibold w-[36%]">Transactional probe</th>
+                                    <th class="py-3 px-4 font-semibold w-[37%]">DuckPGQ</th>
+                                    <th class="py-3 pl-4 font-semibold w-[27%]">LadybugDB</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-200 dark:divide-gray-800 text-gray-600 dark:text-gray-400">
+                                <tr>
+                                    <td class="py-3 pr-4 font-medium text-gray-900 dark:text-gray-100">Insert + path query in one txn</td>
+                                    <td class="py-3 px-4">Process segfault in <span class="inline-code">CreateCsrVertexFunction</span></td>
+                                    <td class="py-3 pl-4">Snapshot-correct results</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-3 pr-4 font-medium text-gray-900 dark:text-gray-100">Delete a vertex, keep querying</td>
+                                    <td class="py-3 px-4">Permanent crash + DB handle invalidated</td>
+                                    <td class="py-3 pl-4">Correct immediately</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-3 pr-4 font-medium text-gray-900 dark:text-gray-100"><span class="inline-code">UNION ALL</span> two path queries</td>
+                                    <td class="py-3 px-4">Internal error (hardcoded CSR id <span class="inline-code">0</span>)</td>
+                                    <td class="py-3 pl-4">Correct</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-3 pr-4 font-medium text-gray-900 dark:text-gray-100">Element identity on uncommitted edge</td>
+                                    <td class="py-3 px-4">Leaks transient storage rowid (<span class="inline-code">≈ 2^55</span>)</td>
+                                    <td class="py-3 pl-4">Stable logical IDs</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-3 pr-4 font-medium text-gray-900 dark:text-gray-100">Fixed-length <span class="inline-code">MATCH</span> lookups</td>
+                                    <td class="py-3 px-4">Correct (rewritten to SQL joins)</td>
+                                    <td class="py-3 pl-4">Correct</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <p>
+                        Until DuckPGQ keys its CSR by snapshot-computed dense IDs instead of raw <span class="inline-code">rowid</span>, bounds-checks CSR writes, and allocates distinct CSR IDs per CTE, fixed-length matching is the only part of the extension honoring the transactional contract — and you do not need a graph extension to run SQL joins.
+                    </p>
+                </section>
+
+                <section class="space-y-5">
+                    <h2 class="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
+                        What about raw query speed? Three workloads compared
+                    </h2>
+                    <p>
+                        Set mutations aside and look at read-only performance. Even on clean, static graphs, the answer to “how well does DuckDB run graph queries?” depends sharply on what shape of graph query you actually run. Looking at three distinct workloads side by side makes the boundary unmistakable.
+                    </p>
+
+                    <h3 class="text-xl font-bold tracking-tight text-gray-900 dark:text-gray-100 pt-3">
+                        1. Count-only subgraph patterns (LSQB)
+                    </h3>
+                    <p>
+                        The Labelled Subgraph Query Benchmark (LSQB) is an unofficial benchmark widely used to compare count-only fixed-length graph patterns. It is worth showing all nine queries transparently, because the split between DuckDB 2.0.1 and Ladybug 0.23.1 tells you almost everything about relational versus graph execution.
+                    </p>
+
+                    <div class="overflow-x-auto -mx-5 px-5 sm:mx-0 sm:px-0 my-5">
+                        <table class="w-full text-[13.5px] leading-relaxed border-collapse num">
+                            <thead>
+                                <tr class="border-b border-gray-300 dark:border-gray-700 text-gray-900 dark:text-gray-100">
+                                    <th class="py-2.5 pr-3 text-left font-semibold">Query</th>
+                                    <th class="py-2.5 px-3 text-right font-semibold">Count</th>
+                                    <th class="py-2.5 px-3 text-right font-semibold">DuckDB 2.0.1 (s)</th>
+                                    <th class="py-2.5 px-3 text-right font-semibold">Ladybug 0.23.1 (s)</th>
+                                    <th class="py-2.5 px-3 text-left font-semibold">Faster</th>
+                                    <th class="py-2.5 pl-3 text-right font-semibold">Speedup</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-200 dark:divide-gray-800 text-gray-600 dark:text-gray-400">
+                                <tr>
+                                    <td class="py-2.5 pr-3 font-medium text-gray-900 dark:text-gray-100">1</td>
+                                    <td class="py-2.5 px-3 text-right">45,515,831</td>
+                                    <td class="py-2.5 px-3 text-right">0.0938</td>
+                                    <td class="py-2.5 px-3 text-right">0.1906</td>
+                                    <td class="py-2.5 px-3">DuckDB</td>
+                                    <td class="py-2.5 pl-3 text-right">2.03×</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 pr-3 font-medium text-gray-900 dark:text-gray-100">2</td>
+                                    <td class="py-2.5 px-3 text-right">277,454</td>
+                                    <td class="py-2.5 px-3 text-right">0.0191</td>
+                                    <td class="py-2.5 px-3 text-right">0.1379</td>
+                                    <td class="py-2.5 px-3">DuckDB</td>
+                                    <td class="py-2.5 pl-3 text-right">7.22×</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 pr-3 font-medium text-gray-900 dark:text-gray-100">3</td>
+                                    <td class="py-2.5 px-3 text-right">140,736</td>
+                                    <td class="py-2.5 px-3 text-right">0.0267</td>
+                                    <td class="py-2.5 px-3 text-right">0.7340</td>
+                                    <td class="py-2.5 px-3">DuckDB</td>
+                                    <td class="py-2.5 pl-3 text-right">27.49×</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 pr-3 font-medium text-gray-900 dark:text-gray-100">4</td>
+                                    <td class="py-2.5 px-3 text-right">3,461,431</td>
+                                    <td class="py-2.5 px-3 text-right">0.0640</td>
+                                    <td class="py-2.5 px-3 text-right">0.3065</td>
+                                    <td class="py-2.5 px-3">DuckDB</td>
+                                    <td class="py-2.5 pl-3 text-right">4.79×</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 pr-3 font-medium text-gray-900 dark:text-gray-100">5</td>
+                                    <td class="py-2.5 px-3 text-right">3,703,494</td>
+                                    <td class="py-2.5 px-3 text-right">0.0725</td>
+                                    <td class="py-2.5 px-3 text-right">0.1008</td>
+                                    <td class="py-2.5 px-3">DuckDB</td>
+                                    <td class="py-2.5 pl-3 text-right">1.39×</td>
+                                </tr>
+                                <tr class="bg-red-50/70 dark:bg-red-950/25">
+                                    <td class="py-2.5 pr-3 font-semibold text-gray-900 dark:text-gray-100">6</td>
+                                    <td class="py-2.5 px-3 text-right font-medium text-gray-900 dark:text-gray-100">285,509,755</td>
+                                    <td class="py-2.5 px-3 text-right">0.9933</td>
+                                    <td class="py-2.5 px-3 text-right font-semibold text-red-700 dark:text-red-400">0.0663</td>
+                                    <td class="py-2.5 px-3 font-semibold text-red-700 dark:text-red-400">Ladybug</td>
+                                    <td class="py-2.5 pl-3 text-right font-semibold text-red-700 dark:text-red-400">14.98×</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 pr-3 font-medium text-gray-900 dark:text-gray-100">7</td>
+                                    <td class="py-2.5 px-3 text-right">6,456,925</td>
+                                    <td class="py-2.5 px-3 text-right">0.0856</td>
+                                    <td class="py-2.5 px-3 text-right">0.5372</td>
+                                    <td class="py-2.5 px-3">DuckDB</td>
+                                    <td class="py-2.5 pl-3 text-right">6.28×</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 pr-3 font-medium text-gray-900 dark:text-gray-100">8</td>
+                                    <td class="py-2.5 px-3 text-right">1,848,731</td>
+                                    <td class="py-2.5 px-3 text-right">0.0834</td>
+                                    <td class="py-2.5 px-3 text-right">0.2042</td>
+                                    <td class="py-2.5 px-3">DuckDB</td>
+                                    <td class="py-2.5 pl-3 text-right">2.45×</td>
+                                </tr>
+                                <tr class="bg-red-50/70 dark:bg-red-950/25">
+                                    <td class="py-2.5 pr-3 font-semibold text-gray-900 dark:text-gray-100">9</td>
+                                    <td class="py-2.5 px-3 text-right font-medium text-gray-900 dark:text-gray-100">268,837,983</td>
+                                    <td class="py-2.5 px-3 text-right">1.0166</td>
+                                    <td class="py-2.5 px-3 text-right font-semibold text-red-700 dark:text-red-400">0.0231</td>
+                                    <td class="py-2.5 px-3 font-semibold text-red-700 dark:text-red-400">Ladybug</td>
+                                    <td class="py-2.5 pl-3 text-right font-semibold text-red-700 dark:text-red-400">44.01×</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <p>
+                        Credit where it is due: on seven of the nine count-only patterns — flat relational joins and star schemas with modest fanout — DuckDB 2.0.1 is genuinely faster. That is what DuckDB’s hash-join engine was built to dominate. Then look at Queries 6 and 9, the two queries where the graph stops looking like a flat star join and explodes into 269–285 million friend-of-a-friend combinations (<span class="inline-code">KNOWS</span>–<span class="inline-code">KNOWS</span>–<span class="inline-code">HAS_INTEREST</span>, plus the <span class="inline-code">NOT KNOWS</span> anti-join in Query 9). Flat binary joins have to materialize that intermediate blowup; LadybugDB’s persistent CSR adjacency lists and factorized execution keep repeating bindings compressed, finishing <strong>15× faster on Query 6</strong> and <strong>44× faster on Query 9</strong>.
+                    </p>
+
+                    <h3 class="text-xl font-bold tracking-tight text-gray-900 dark:text-gray-100 pt-3">
+                        2. 30 simple multi-hop queries over LDBC SNB SF1 (<span class="inline-code">graph-benchmark-ldbc</span>)
+                    </h3>
+                    <p>
+                        Count-only queries rarely look like production applications, which filter, traverse multiple hops, and project node and edge attributes. In <a href="https://github.com/hyperdimensionalcomputingai/graph-benchmark-ldbc/" class="prose-link">HDC Labs’ 30-query benchmark</a> over the LDBC SNB SF1 graph (3.18M nodes, 17.26M relationships; independent and unaudited, not official LDBC Benchmark Results), both Ladybug 0.23.0 and DuckPGQ on DuckDB 1.5.6 were tested on the same Apple M5 machine with six matching ART secondary indexes.
+                    </p>
+                    <p>
+                        It is worth being clear about what this suite actually measures: most of the 30 queries are simple, selective, fixed-length lookups that finish in a millisecond or two. That is why the headline winner across many of those tiny queries is FalkorDB, a RedisGraph-derived in-memory database that relies on index nested-loop joins (INLJ) for every query — when queries are simple, the engine with the simplest structure and lowest per-query overhead wins. The tradeoff shows up immediately on <span class="inline-code">q30</span>, the one heavy join in the suite, where FalkorDB’s planner pairs ~447M candidates and times out past 10 seconds (61.9 s uncapped).
+                    </p>
+                    <p>
+                        Because all 30 queries are fixed-length <span class="inline-code">MATCH</span> patterns, DuckPGQ stays entirely on its safe SQL-join fast path and never touches its broken CSR path. Even on that favorable slice, <strong>Ladybug 0.23.0 is faster than DuckPGQ 1.5.6 on 22 of the 30 queries</strong>, delivering a <strong>1.65× geometric-mean speedup</strong> across the suite (and up to 5.2× faster on selective traversals). DuckPGQ wins 8 of the 30 queries, led by scan-heavy patterns like <span class="inline-code">q7</span>, <span class="inline-code">q5</span>, and <span class="inline-code">q30</span>.
+                    </p>
+
+                    <div class="overflow-x-auto -mx-5 px-5 sm:mx-0 sm:px-0 my-5">
+                        <table class="w-full text-[13.5px] leading-relaxed border-collapse num">
+                            <thead>
+                                <tr class="border-b border-gray-300 dark:border-gray-700 text-gray-900 dark:text-gray-100">
+                                    <th class="py-2.5 pr-3 text-left font-semibold">Slice (30-query SF1 suite)</th>
+                                    <th class="py-2.5 px-3 text-right font-semibold">Ladybug 0.23.0 (ms)</th>
+                                    <th class="py-2.5 px-3 text-right font-semibold">DuckPGQ 1.5.6 (ms)</th>
+                                    <th class="py-2.5 pl-3 text-right font-semibold">Ratio</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-200 dark:divide-gray-800 text-gray-600 dark:text-gray-400">
+                                <tr>
+                                    <td class="py-2.5 pr-3 font-medium text-gray-900 dark:text-gray-100">q2 · creator + content filter</td>
+                                    <td class="py-2.5 px-3 text-right font-medium text-red-700 dark:text-red-400">0.664</td>
+                                    <td class="py-2.5 px-3 text-right">3.450</td>
+                                    <td class="py-2.5 pl-3 text-right">Ladybug 5.20×</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 pr-3 font-medium text-gray-900 dark:text-gray-100">q4 · multi-hop traversal</td>
+                                    <td class="py-2.5 px-3 text-right font-medium text-red-700 dark:text-red-400">0.346</td>
+                                    <td class="py-2.5 px-3 text-right">1.545</td>
+                                    <td class="py-2.5 pl-3 text-right">Ladybug 4.47×</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 pr-3 font-medium text-gray-900 dark:text-gray-100">q16 · filtered path</td>
+                                    <td class="py-2.5 px-3 text-right font-medium text-red-700 dark:text-red-400">0.773</td>
+                                    <td class="py-2.5 px-3 text-right">3.400</td>
+                                    <td class="py-2.5 pl-3 text-right">Ladybug 4.40×</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 pr-3 font-medium text-gray-900 dark:text-gray-100">q22 · multi-hop join</td>
+                                    <td class="py-2.5 px-3 text-right font-medium text-red-700 dark:text-red-400">1.555</td>
+                                    <td class="py-2.5 px-3 text-right">5.143</td>
+                                    <td class="py-2.5 pl-3 text-right">Ladybug 3.31×</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 pr-3 font-medium text-gray-900 dark:text-gray-100">q7 · best DuckPGQ win</td>
+                                    <td class="py-2.5 px-3 text-right">6.508</td>
+                                    <td class="py-2.5 px-3 text-right">2.666</td>
+                                    <td class="py-2.5 pl-3 text-right">DuckPGQ 2.44×</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 pr-3 font-medium text-gray-900 dark:text-gray-100">q30 · largest join in suite</td>
+                                    <td class="py-2.5 px-3 text-right">42.825</td>
+                                    <td class="py-2.5 px-3 text-right">26.809</td>
+                                    <td class="py-2.5 pl-3 text-right">DuckPGQ 1.60×</td>
+                                </tr>
+                                <tr class="border-t-2 border-gray-300 dark:border-gray-700 font-medium text-gray-900 dark:text-gray-100">
+                                    <td class="py-3 pr-3">All 30 queries (Ladybug faster on 22 / 30)</td>
+                                    <td class="py-3 px-3 text-right">79.24 total</td>
+                                    <td class="py-3 px-3 text-right">84.35 total</td>
+                                    <td class="py-3 pl-3 text-right text-red-700 dark:text-red-400">1.65× geomean</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h3 class="text-xl font-bold tracking-tight text-gray-900 dark:text-gray-100 pt-3">
+                        3. Complex interactive graph queries (<span class="inline-code">graph-benchmark-ldbc-complex</span>)
+                    </h3>
+                    <p>
+                        The third workload is where graph databases actually earn their keep. <a href="https://github.com/hyperdimensionalcomputingai/graph-benchmark-ldbc-complex/" class="prose-link">HDC Labs’ complex suite</a> adapts all 14 LDBC SNB Interactive complex read queries (IC1–IC14) over SF1 (again independent and unaudited, not official LDBC results). These queries combine bounded shortest-path search (<span class="inline-code">shortestPath((p)-[:knows*1..3]-(friend))</span> in IC1), enumerating <span class="inline-code">allShortestPaths</span> and scoring every hop by bidirectional post and comment replies (IC14), chained <span class="inline-code">OPTIONAL MATCH</span> clauses, nested <span class="inline-code">collect()</span> aggregations, and multi-hop ranking.
+                    </p>
+                    <p>
+                        Notice who is missing from the benchmark: <strong>DuckPGQ is not in the suite at all.</strong> Only Neo4j, Kuzu, LadybugDB, and <span class="inline-code">lance-csr</span> run all 14 complex queries against the golden answers. Ladybug 0.22.1 passes every golden-answer check, posts the lowest mean latency of any tested engine on 6 of the 14 queries (IC4, IC6, IC8, IC10, IC11, IC14), and runs up to <strong>24× faster than Neo4j</strong> — while Neo4j still wins tightly point-seeded IC7 and IC13.
+                    </p>
+
+                    <div class="overflow-x-auto -mx-5 px-5 sm:mx-0 sm:px-0 my-5">
+                        <table class="w-full text-[13.5px] leading-relaxed border-collapse num">
+                            <thead>
+                                <tr class="border-b border-gray-300 dark:border-gray-700 text-gray-900 dark:text-gray-100">
+                                    <th class="py-2.5 pr-3 text-left font-semibold">Query</th>
+                                    <th class="py-2.5 px-3 text-right font-semibold">Neo4j 2026.09.0 (ms)</th>
+                                    <th class="py-2.5 px-3 text-right font-semibold">Kuzu 0.11.3 (ms)</th>
+                                    <th class="py-2.5 px-3 text-right font-semibold">Ladybug 0.22.1 (ms)</th>
+                                    <th class="py-2.5 pl-3 text-right font-semibold">Ladybug vs Neo4j</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-200 dark:divide-gray-800 text-gray-600 dark:text-gray-400">
+                                <tr><td class="py-2 pr-3 font-medium text-gray-900 dark:text-gray-100">IC1</td><td class="py-2 px-3 text-right">51.4</td><td class="py-2 px-3 text-right">13.5</td><td class="py-2 px-3 text-right">36.8</td><td class="py-2 pl-3 text-right">1.40×</td></tr>
+                                <tr><td class="py-2 pr-3 font-medium text-gray-900 dark:text-gray-100">IC2</td><td class="py-2 px-3 text-right">44.7</td><td class="py-2 px-3 text-right">25.0</td><td class="py-2 px-3 text-right font-medium text-red-700 dark:text-red-400">6.1</td><td class="py-2 pl-3 text-right">7.34×</td></tr>
+                                <tr><td class="py-2 pr-3 font-medium text-gray-900 dark:text-gray-100">IC3</td><td class="py-2 px-3 text-right">894.9</td><td class="py-2 px-3 text-right">105.2</td><td class="py-2 px-3 text-right font-medium text-red-700 dark:text-red-400">116.3</td><td class="py-2 pl-3 text-right">7.69×</td></tr>
+                                <tr><td class="py-2 pr-3 font-medium text-gray-900 dark:text-gray-100">IC4</td><td class="py-2 px-3 text-right">13.1</td><td class="py-2 px-3 text-right">29.7</td><td class="py-2 px-3 text-right font-medium text-red-700 dark:text-red-400">5.6</td><td class="py-2 pl-3 text-right">2.34×</td></tr>
+                                <tr><td class="py-2 pr-3 font-medium text-gray-900 dark:text-gray-100">IC5</td><td class="py-2 px-3 text-right">1,022.6</td><td class="py-2 px-3 text-right">747.7</td><td class="py-2 px-3 text-right font-medium text-red-700 dark:text-red-400">263.0</td><td class="py-2 pl-3 text-right">3.89×</td></tr>
+                                <tr><td class="py-2 pr-3 font-medium text-gray-900 dark:text-gray-100">IC6</td><td class="py-2 px-3 text-right">231.2</td><td class="py-2 px-3 text-right">1,114.8</td><td class="py-2 px-3 text-right font-medium text-red-700 dark:text-red-400">9.6</td><td class="py-2 pl-3 text-right">23.97×</td></tr>
+                                <tr><td class="py-2 pr-3 font-medium text-gray-900 dark:text-gray-100">IC7</td><td class="py-2 px-3 text-right">7.1</td><td class="py-2 px-3 text-right">453.7</td><td class="py-2 px-3 text-right">304.7</td><td class="py-2 pl-3 text-right">0.02×</td></tr>
+                                <tr><td class="py-2 pr-3 font-medium text-gray-900 dark:text-gray-100">IC8</td><td class="py-2 px-3 text-right">3.0</td><td class="py-2 px-3 text-right">73.4</td><td class="py-2 px-3 text-right font-medium text-red-700 dark:text-red-400">0.9</td><td class="py-2 pl-3 text-right">3.44×</td></tr>
+                                <tr><td class="py-2 pr-3 font-medium text-gray-900 dark:text-gray-100">IC9</td><td class="py-2 px-3 text-right">802.3</td><td class="py-2 px-3 text-right">131.0</td><td class="py-2 px-3 text-right font-medium text-red-700 dark:text-red-400">57.1</td><td class="py-2 pl-3 text-right">14.05×</td></tr>
+                                <tr><td class="py-2 pr-3 font-medium text-gray-900 dark:text-gray-100">IC10</td><td class="py-2 px-3 text-right">91.7</td><td class="py-2 px-3 text-right">74.9</td><td class="py-2 px-3 text-right font-medium text-red-700 dark:text-red-400">11.5</td><td class="py-2 pl-3 text-right">7.94×</td></tr>
+                                <tr><td class="py-2 pr-3 font-medium text-gray-900 dark:text-gray-100">IC11</td><td class="py-2 px-3 text-right">11.0</td><td class="py-2 px-3 text-right">4.7</td><td class="py-2 px-3 text-right font-medium text-red-700 dark:text-red-400">1.7</td><td class="py-2 pl-3 text-right">6.53×</td></tr>
+                                <tr><td class="py-2 pr-3 font-medium text-gray-900 dark:text-gray-100">IC12</td><td class="py-2 px-3 text-right">133.9</td><td class="py-2 px-3 text-right">92.3</td><td class="py-2 px-3 text-right font-medium text-red-700 dark:text-red-400">22.8</td><td class="py-2 pl-3 text-right">5.88×</td></tr>
+                                <tr><td class="py-2 pr-3 font-medium text-gray-900 dark:text-gray-100">IC13</td><td class="py-2 px-3 text-right">0.9</td><td class="py-2 px-3 text-right">14.2</td><td class="py-2 px-3 text-right">48.5</td><td class="py-2 pl-3 text-right">0.02×</td></tr>
+                                <tr><td class="py-2 pr-3 font-medium text-gray-900 dark:text-gray-100">IC14</td><td class="py-2 px-3 text-right">522.6</td><td class="py-2 px-3 text-right">1,871.2</td><td class="py-2 px-3 text-right font-medium text-red-700 dark:text-red-400">88.0</td><td class="py-2 pl-3 text-right">5.94×</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <section class="space-y-5">
+                    <h2 class="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
+                        What “DuckDB for graphs” actually means
+                    </h2>
+                    <p>
+                        None of this is an argument against DuckDB. DuckDB is extraordinary at relational analytics, and if your graph queries are really just two- or three-table star joins over static tables, plain DuckDB SQL will fly. What the correctness probes and benchmarks show is simpler: bolting graph syntax onto a relational engine through an ephemeral, per-query CSR is not the same thing as building a DuckDB-class engine for graphs.
+                    </p>
+                    <p>
+                        What made DuckDB transformative for tables was never syntax alone. It was designing the storage layout, execution engine, and packaging around the workload from day one — compressed columns, vectorized operators, zero-dependency embedding, and an MIT license. <strong>LadybugDB</strong> (carrying forward KuzuDB’s CIDR/VLDB 2023 and VLDB 2025 research lineage) applies that exact philosophy natively to property graphs: persistent columnar CSR adjacency lists, factorized execution that survives 285-million-row many-to-many traversals, ACID transactions that don’t crash when you insert or delete a vertex, portable Cypher, peer-reviewed NaviX filtered vector search, and more than 220 zero-copy graph algorithms in <a href="https://github.com/Ladybug-Memory/icebug" class="prose-link">Icebug</a>.
+                    </p>
+                    <p>
+                        Best of all, you do not have to choose one and throw away the other. LadybugDB ships a built-in <a href="https://docs.ladybugdb.com/extensions/attach/duckdb/" class="prose-link">DuckDB extension</a> that attaches your DuckDB files directly, alongside Parquet, Arrow, Iceberg, Delta, Postgres, and <span class="inline-code">icebug-format</span> on object storage. Let DuckDB do relational analytics on your tables, and let LadybugDB run the graph.
+                    </p>
+                </section>
+
+            </div>
+
+            <footer class="mt-16 pt-10 border-t border-gray-200 dark:border-gray-800">
+                <p class="text-[15.5px] text-gray-600 dark:text-gray-400 mb-6">
+                    Want DuckDB-style embedded ergonomics built natively for graphs — and able to attach your DuckDB tables directly?
+                </p>
+                <div class="flex flex-wrap gap-3">
+                    <a href="https://docs.ladybugdb.com" class="inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-red-600 text-white text-sm font-semibold hover:bg-red-700 transition-colors">
+                        Get Started →
+                    </a>
+                    <a href="https://docs.ladybugdb.com/extensions/attach/duckdb/" class="inline-flex items-center justify-center px-5 py-2.5 rounded-lg border border-gray-300 dark:border-gray-700 text-gray-800 dark:text-gray-200 text-sm font-semibold hover:border-red-600 hover:text-red-600 dark:hover:border-red-400 dark:hover:text-red-400 transition-colors">
+                        DuckDB Extension Docs
+                    </a>
+                    <a href="https://github.com/LadybugDB/ladybug" class="inline-flex items-center justify-center px-5 py-2.5 rounded-lg border border-gray-300 dark:border-gray-700 text-gray-800 dark:text-gray-200 text-sm font-semibold hover:border-red-600 hover:text-red-600 dark:hover:border-red-400 dark:hover:text-red-400 transition-colors">
+                        GitHub
+                    </a>
+                </div>
+
+                <div class="mt-12 pt-8 border-t border-gray-200 dark:border-gray-800">
+                    <h2 class="mono text-[12px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Keep comparing</h2>
+                    <div class="mono mt-3 text-[13px] leading-loose text-gray-600 dark:text-gray-400">
+                        <a href="/ladybugdb-vs-neo4j" class="block hover:text-red-700 dark:hover:text-red-400">LadybugDB vs Neo4j <span class="text-gray-400 dark:text-gray-600">— embedded columnar MIT vs server cluster</span></a>
+                        <a href="/ladybugdb-vs-falkordb" class="block hover:text-red-700 dark:hover:text-red-400">LadybugDB vs FalkorDB <span class="text-gray-400 dark:text-gray-600">— disk-columnar vs in-memory Redis-protocol</span></a>
+                        <a href="/ladybugdb-vs-arcadedb" class="block hover:text-red-700 dark:hover:text-red-400">LadybugDB vs ArcadeDB <span class="text-gray-400 dark:text-gray-600">— CSR specialist vs multi-model generalist</span></a>
+                        <a href="/ladybugdb-vs-helixdb" class="block hover:text-red-700 dark:hover:text-red-400">LadybugDB vs HelixDB <span class="text-gray-400 dark:text-gray-600">— open graph substrate vs Foundry pivot</span></a>
+                        <a href="/what-is-kuzudb" class="block hover:text-red-700 dark:hover:text-red-400">What is KuzuDB? <span class="text-gray-400 dark:text-gray-600">— lineage and migration path</span></a>
+                    </div>
+                </div>
+            </footer>
+        </article>
+    </main>
+
+    <footer class="border-t border-gray-200 dark:border-gray-800">
+        <div class="max-w-[760px] mx-auto px-5 py-6 flex flex-col sm:flex-row gap-2 sm:items-center justify-between mono text-[12px] text-gray-500 dark:text-gray-500">
+            <span>© 2026 LadybugDB · <a href="https://ladybugmem.ai" class="underline hover:text-red-700 dark:hover:text-red-400">Ladybug Memory</a></span>
+            <span>
+                <a href="https://x.com/lbugdb" class="hover:text-red-700 dark:hover:text-red-400">x</a> /
+                <a href="https://www.linkedin.com/company/ladybugdb/" class="hover:text-red-700 dark:hover:text-red-400">linkedin</a> /
+                <a href="https://github.com/LadybugDB/ladybug" class="hover:text-red-700 dark:hover:text-red-400">github</a> /
+                <a href="https://discord.gg/zz9tsw53Bd" class="hover:text-red-700 dark:hover:text-red-400">discord</a> /
+                <a href="mailto:social@ladybugdb.com" class="hover:text-red-700 dark:hover:text-red-400">contact</a>
+            </span>
+        </div>
+    </footer>
+
+    <script>
+        const themeToggle = document.getElementById('themeToggle');
+        const html = document.documentElement;
+        themeToggle.addEventListener('click', () => {
+            if (html.classList.contains('dark')) { html.classList.remove('dark'); localStorage.setItem('theme', 'light'); }
+            else { html.classList.add('dark'); localStorage.setItem('theme', 'dark'); }
+        });
+        if (localStorage.getItem('theme') === 'dark' || (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) html.classList.add('dark');
+    </script>
+</body>
+</html>
