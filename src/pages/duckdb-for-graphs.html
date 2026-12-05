@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>What Is DuckDB for Graphs? DuckDB / DuckPGQ vs LadybugDB | LadybugDB</title>
-    <meta name="description" content="What is DuckDB for graphs? DuckDB supports graph queries via DuckPGQ — but how well does it run them? Transactional correctness testing, LSQB, and LDBC SNB benchmarks comparing DuckDB/DuckPGQ and LadybugDB.">
+    <meta name="description" content="What is DuckDB for graphs? DuckDB supports graph queries via DuckPGQ — but how well does it run them? On-disk CSR, dense bitmask joins, SIP/WCOJ gaps, transactional correctness testing, LSQB, and LDBC SNB benchmarks comparing DuckDB/DuckPGQ and LadybugDB.">
     <meta name="keywords" content="duckdb for graphs, what is duckdb for graphs, duckpgq vs ladybugdb, duckdb graph queries, duckdb vs ladybugdb, duckpgq bugs, lsqb benchmark, ldbc snb benchmark, embedded graph database">
     <link rel="canonical" href="https://ladybugdb.com/duckdb-for-graphs">
     <meta property="og:title" content="What Is DuckDB for Graphs?">
@@ -115,6 +115,60 @@
         .arch-diagram .edge-line { stroke: var(--d-border); stroke-width: 1.25; fill: none; }
         .arch-diagram .edge-line-accent { stroke: var(--d-accent-border); stroke-width: 1.25; fill: none; }
         .arch-diagram .divider { stroke: var(--d-hair); stroke-width: 1; }
+        .csr-diagram {
+            --c-surface: #ffffff;
+            --c-sunken: #f3f4f6;
+            --c-ink: #111827;
+            --c-ink-2: #6b7280;
+            --c-ink-3: #9ca3af;
+            --c-border: #d1d5db;
+            --c-r0-fill: rgba(220, 38, 38, 0.10);
+            --c-r0-stroke: rgba(185, 28, 28, 0.55);
+            --c-r0-text: #991b1b;
+            --c-r1-fill: rgba(217, 119, 6, 0.11);
+            --c-r1-stroke: rgba(180, 83, 9, 0.55);
+            --c-r1-text: #92400e;
+            --c-r2-fill: rgba(37, 99, 235, 0.10);
+            --c-r2-stroke: rgba(29, 78, 216, 0.50);
+            --c-r2-text: #1e40af;
+        }
+        .dark .csr-diagram {
+            --c-surface: #111827;
+            --c-sunken: #0f172a;
+            --c-ink: #f3f4f6;
+            --c-ink-2: #9ca3af;
+            --c-ink-3: #6b7280;
+            --c-border: #374151;
+            --c-r0-fill: rgba(248, 113, 113, 0.14);
+            --c-r0-stroke: rgba(248, 113, 113, 0.55);
+            --c-r0-text: #fca5a5;
+            --c-r1-fill: rgba(251, 191, 36, 0.13);
+            --c-r1-stroke: rgba(251, 191, 36, 0.50);
+            --c-r1-text: #fcd34d;
+            --c-r2-fill: rgba(96, 165, 250, 0.14);
+            --c-r2-stroke: rgba(96, 165, 250, 0.50);
+            --c-r2-text: #93c5fd;
+        }
+        .csr-diagram .cell { fill: var(--c-surface); stroke: var(--c-border); stroke-width: 1.1; }
+        .csr-diagram .cell-muted { fill: var(--c-sunken); stroke: var(--c-border); stroke-width: 1.1; stroke-dasharray: 3 2; }
+        .csr-diagram .cell-r0 { fill: var(--c-r0-fill); stroke: var(--c-r0-stroke); stroke-width: 1.25; }
+        .csr-diagram .cell-r1 { fill: var(--c-r1-fill); stroke: var(--c-r1-stroke); stroke-width: 1.25; }
+        .csr-diagram .cell-r2 { fill: var(--c-r2-fill); stroke: var(--c-r2-stroke); stroke-width: 1.25; }
+        .csr-diagram .t-head { fill: var(--c-ink-2); font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; font-weight: 600; letter-spacing: 0.05em; }
+        .csr-diagram .t-lbl { fill: var(--c-ink); font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 600; }
+        .csr-diagram .t-sub { fill: var(--c-ink-2); font-family: 'Inter', sans-serif; font-size: 10.5px; }
+        .csr-diagram .t-idx { fill: var(--c-ink-3); font-family: 'IBM Plex Mono', monospace; font-size: 10px; }
+        .csr-diagram .t-val { fill: var(--c-ink); font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; font-weight: 600; }
+        .csr-diagram .t-zero { fill: var(--c-ink-3); font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
+        .csr-diagram .t-r0 { fill: var(--c-r0-text); }
+        .csr-diagram .t-r1 { fill: var(--c-r1-text); }
+        .csr-diagram .t-r2 { fill: var(--c-r2-text); }
+        .csr-diagram .ptr { fill: none; stroke: var(--c-border); stroke-width: 1.2; }
+        .csr-diagram .ptr-r0 { fill: none; stroke: var(--c-r0-stroke); stroke-width: 1.25; }
+        .csr-diagram .ptr-r1 { fill: none; stroke: var(--c-r1-stroke); stroke-width: 1.25; }
+        .csr-diagram .ptr-r2 { fill: none; stroke: var(--c-r2-stroke); stroke-width: 1.25; }
+        .csr-diagram .panel { fill: var(--c-surface); stroke: var(--c-border); stroke-width: 1.2; }
+        .csr-diagram .panel-accent { fill: var(--c-r0-fill); stroke: var(--c-r0-stroke); stroke-width: 1.35; }
     </style>
 </head>
 <body class="bg-gray-50 text-gray-900 dark:bg-gray-950 dark:text-gray-100 transition-colors duration-300 antialiased">
@@ -258,6 +312,221 @@
                             DuckPGQ lowers fixed patterns to SQL joins and builds an ephemeral raw-rowid CSR for paths; LadybugDB stores and queries persistent columnar CSR natively.
                         </figcaption>
                     </figure>
+                </section>
+
+                <section class="space-y-5">
+                    <h2 class="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
+                        A quick CSR primer: dense rowids, bitmasks, and on-disk storage
+                    </h2>
+                    <p>
+                        To understand both why DuckPGQ breaks under mutations and why a native graph engine pulls 15×–44× ahead on heavy multi-hop joins, it helps to look at <strong>Compressed Sparse Row (CSR)</strong> — the core data structure behind fast graph traversal. Instead of scattering edges across a flat join table and probing a hash table on every hop, CSR packs all edges into two contiguous arrays: an <span class="inline-code">offsets</span> array indexed by dense vertex ID <span class="inline-code">0..N-1</span>, and a flat <span class="inline-code">neighbors</span> array (with aligned edge-property columns). Reading every neighbor of vertex <span class="inline-code">v</span> is an <span class="inline-code">O(1)</span> slice — <span class="inline-code">neighbors[offsets[v] .. offsets[v+1]]</span> — streamed sequentially through CPU cache lines.
+                    </p>
+<figure class="my-8">
+                        <svg class="csr-diagram w-full h-auto" viewBox="0 0 740 248" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagram showing a 4 by 4 sparse adjacency matrix compressed into three contiguous CSR arrays: offsets, neighbors, and aligned edge properties.">
+                            <defs>
+                                <marker id="csr-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                                    <path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="var(--c-border)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                                </marker>
+                                <marker id="csr-arr-r0" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                                    <path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="var(--c-r0-stroke)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                                </marker>
+                                <marker id="csr-arr-r1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                                    <path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="var(--c-r1-stroke)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                                </marker>
+                                <marker id="csr-arr-r2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                                    <path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="var(--c-r2-stroke)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                                </marker>
+                            </defs>
+
+                            <!-- Left: 4x4 Adjacency Matrix -->
+                            <text class="t-head" x="48" y="20">ADJACENCY MATRIX (4×4)</text>
+                            <text class="t-idx" x="66" y="45" text-anchor="middle">0</text>
+                            <text class="t-idx" x="104" y="45" text-anchor="middle">1</text>
+                            <text class="t-idx" x="142" y="45" text-anchor="middle">2</text>
+                            <text class="t-idx" x="180" y="45" text-anchor="middle">3</text>
+
+                            <!-- Row 0 (edges 0->1, 0->2) -->
+                            <text class="t-idx t-r0" x="34" y="75" text-anchor="end">v0</text>
+                            <rect class="cell" x="48" y="54" width="36" height="36" rx="4"/>
+                            <text class="t-zero" x="66" y="76" text-anchor="middle">·</text>
+                            <rect class="cell-r0" x="86" y="54" width="36" height="36" rx="4"/>
+                            <text class="t-val t-r0" x="104" y="77" text-anchor="middle">1</text>
+                            <rect class="cell-r0" x="124" y="54" width="36" height="36" rx="4"/>
+                            <text class="t-val t-r0" x="142" y="77" text-anchor="middle">1</text>
+                            <rect class="cell" x="162" y="54" width="36" height="36" rx="4"/>
+                            <text class="t-zero" x="180" y="76" text-anchor="middle">·</text>
+
+                            <!-- Row 1 (edges 1->2, 1->3) -->
+                            <text class="t-idx t-r1" x="34" y="113" text-anchor="end">v1</text>
+                            <rect class="cell" x="48" y="92" width="36" height="36" rx="4"/>
+                            <text class="t-zero" x="66" y="114" text-anchor="middle">·</text>
+                            <rect class="cell" x="86" y="92" width="36" height="36" rx="4"/>
+                            <text class="t-zero" x="104" y="114" text-anchor="middle">·</text>
+                            <rect class="cell-r1" x="124" y="92" width="36" height="36" rx="4"/>
+                            <text class="t-val t-r1" x="142" y="115" text-anchor="middle">1</text>
+                            <rect class="cell-r1" x="162" y="92" width="36" height="36" rx="4"/>
+                            <text class="t-val t-r1" x="180" y="115" text-anchor="middle">1</text>
+
+                            <!-- Row 2 (edge 2->3) -->
+                            <text class="t-idx t-r2" x="34" y="151" text-anchor="end">v2</text>
+                            <rect class="cell" x="48" y="130" width="36" height="36" rx="4"/>
+                            <text class="t-zero" x="66" y="152" text-anchor="middle">·</text>
+                            <rect class="cell" x="86" y="130" width="36" height="36" rx="4"/>
+                            <text class="t-zero" x="104" y="152" text-anchor="middle">·</text>
+                            <rect class="cell" x="124" y="130" width="36" height="36" rx="4"/>
+                            <text class="t-zero" x="142" y="152" text-anchor="middle">·</text>
+                            <rect class="cell-r2" x="162" y="130" width="36" height="36" rx="4"/>
+                            <text class="t-val t-r2" x="180" y="153" text-anchor="middle">1</text>
+
+                            <!-- Row 3 (no outgoing edges) -->
+                            <text class="t-idx" x="34" y="189" text-anchor="end">v3</text>
+                            <rect class="cell" x="48" y="168" width="36" height="36" rx="4"/>
+                            <text class="t-zero" x="66" y="190" text-anchor="middle">·</text>
+                            <rect class="cell" x="86" y="168" width="36" height="36" rx="4"/>
+                            <text class="t-zero" x="104" y="190" text-anchor="middle">·</text>
+                            <rect class="cell" x="124" y="168" width="36" height="36" rx="4"/>
+                            <text class="t-zero" x="142" y="190" text-anchor="middle">·</text>
+                            <rect class="cell" x="162" y="168" width="36" height="36" rx="4"/>
+                            <text class="t-zero" x="180" y="190" text-anchor="middle">·</text>
+
+                            <text class="t-sub" x="123" y="224" text-anchor="middle">sparse: 5 edges in 16 slots</text>
+
+                            <!-- Arrow from matrix to CSR -->
+                            <line class="ptr" x1="214" y1="128" x2="262" y2="128" marker-end="url(#csr-arr)"/>
+                            <text class="t-idx" x="238" y="120" text-anchor="middle">CSR</text>
+
+                            <!-- Right: CSR arrays -->
+                            <text class="t-head" x="284" y="20">COMPRESSED SPARSE ROW (CONTIGUOUS ARRAYS)</text>
+
+                            <!-- offsets array -->
+                            <text class="t-lbl" x="284" y="72">offsets</text>
+                            <text class="t-sub" x="284" y="87">len N + 1</text>
+                            <text class="t-idx" x="405" y="47" text-anchor="middle">0</text>
+                            <text class="t-idx" x="467" y="47" text-anchor="middle">1</text>
+                            <text class="t-idx" x="529" y="47" text-anchor="middle">2</text>
+                            <text class="t-idx" x="591" y="47" text-anchor="middle">3</text>
+                            <text class="t-idx" x="653" y="47" text-anchor="middle">4</text>
+
+                            <rect class="cell-r0" x="376" y="54" width="58" height="34" rx="5"/>
+                            <text class="t-val t-r0" x="405" y="76" text-anchor="middle">0</text>
+                            <rect class="cell-r1" x="438" y="54" width="58" height="34" rx="5"/>
+                            <text class="t-val t-r1" x="467" y="76" text-anchor="middle">2</text>
+                            <rect class="cell-r2" x="500" y="54" width="58" height="34" rx="5"/>
+                            <text class="t-val t-r2" x="529" y="76" text-anchor="middle">4</text>
+                            <rect class="cell" x="562" y="54" width="58" height="34" rx="5"/>
+                            <text class="t-val" x="591" y="76" text-anchor="middle">5</text>
+                            <rect class="cell-muted" x="624" y="54" width="58" height="34" rx="5"/>
+                            <text class="t-val" x="653" y="76" text-anchor="middle">5</text>
+
+                            <!-- Pointer lines from offsets into neighbors -->
+                            <path class="ptr-r0" d="M 405 88 V 123" marker-end="url(#csr-arr-r0)"/>
+                            <path class="ptr-r1" d="M 467 88 V 108 H 529 V 123" marker-end="url(#csr-arr-r1)"/>
+                            <path class="ptr-r2" d="M 529 88 V 99 H 653 V 123" marker-end="url(#csr-arr-r2)"/>
+
+                            <!-- neighbors array -->
+                            <text class="t-lbl" x="284" y="144">neighbors</text>
+                            <text class="t-sub" x="284" y="159">len E = 5</text>
+
+                            <rect class="cell-r0" x="376" y="126" width="58" height="34" rx="5"/>
+                            <text class="t-val t-r0" x="405" y="148" text-anchor="middle">1</text>
+                            <rect class="cell-r0" x="438" y="126" width="58" height="34" rx="5"/>
+                            <text class="t-val t-r0" x="467" y="148" text-anchor="middle">2</text>
+                            <rect class="cell-r1" x="500" y="126" width="58" height="34" rx="5"/>
+                            <text class="t-val t-r1" x="529" y="148" text-anchor="middle">2</text>
+                            <rect class="cell-r1" x="562" y="126" width="58" height="34" rx="5"/>
+                            <text class="t-val t-r1" x="591" y="148" text-anchor="middle">3</text>
+                            <rect class="cell-r2" x="624" y="126" width="58" height="34" rx="5"/>
+                            <text class="t-val t-r2" x="653" y="148" text-anchor="middle">3</text>
+
+                            <!-- Shared edge indices between neighbors and edge_props -->
+                            <text class="t-idx" x="405" y="177" text-anchor="middle">0</text>
+                            <text class="t-idx" x="467" y="177" text-anchor="middle">1</text>
+                            <text class="t-idx" x="529" y="177" text-anchor="middle">2</text>
+                            <text class="t-idx" x="591" y="177" text-anchor="middle">3</text>
+                            <text class="t-idx" x="653" y="177" text-anchor="middle">4</text>
+
+                            <!-- edge_props array -->
+                            <text class="t-lbl" x="284" y="206">edge_props</text>
+                            <text class="t-sub" x="284" y="221">e.g. since</text>
+
+                            <rect class="cell-r0" x="376" y="188" width="58" height="34" rx="5"/>
+                            <text class="t-val t-r0" x="405" y="210" text-anchor="middle">2021</text>
+                            <rect class="cell-r0" x="438" y="188" width="58" height="34" rx="5"/>
+                            <text class="t-val t-r0" x="467" y="210" text-anchor="middle">2022</text>
+                            <rect class="cell-r1" x="500" y="188" width="58" height="34" rx="5"/>
+                            <text class="t-val t-r1" x="529" y="210" text-anchor="middle">2020</text>
+                            <rect class="cell-r1" x="562" y="188" width="58" height="34" rx="5"/>
+                            <text class="t-val t-r1" x="591" y="210" text-anchor="middle">2024</text>
+                            <rect class="cell-r2" x="624" y="188" width="58" height="34" rx="5"/>
+                            <text class="t-val t-r2" x="653" y="210" text-anchor="middle">2023</text>
+                        </svg>
+                        <figcaption class="mt-2.5 mono text-[12px] leading-relaxed text-gray-500 dark:text-gray-400">
+                            Compressed Sparse Row (CSR): <span class="inline-code">offsets[v]..offsets[v+1]</span> slices vertex <span class="inline-code">v</span>’s contiguous neighbors and aligned edge properties in <span class="inline-code">O(1)</span> without storing empty cells.
+                        </figcaption>
+                    </figure>
+                    <p>
+                        That dense <span class="inline-code">0..N-1</span> rowid space is also what makes <strong>bitmask-based join processing</strong> so effective. When every vertex occupies a compact integer offset, any filtered subset of vertices — say, every <span class="inline-code">Person</span> matching a predicate or every node reached at hop two — collapses into a dense bitmask: one bit per vertex, so a million vertices fits in 125 KB of L2 cache. During multi-hop joins and sideways information passing (SIP), checking whether a candidate neighbor qualifies becomes a single bit test (<span class="inline-code">mask[v &gt;&gt; 6] &amp; (1ULL &lt;&lt; (v &amp; 63))</span>) instead of hashing keys and probing a multi-megabyte hash table. The same dense offset space turns BFS visited sets and graph-algorithm frontiers into flat bitsets.
+                    </p>
+                    <figure class="my-8">
+                        <svg class="csr-diagram w-full h-auto" viewBox="0 0 740 162" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagram showing bitmask join filtering over dense rowids: vertex 1's CSR neighbor slice [2, 3] is tested against a 4-bit dense vertex bitmask [0, 1, 0, 1] in O(1), yielding surviving match 3 without a hash table probe.">
+                            <defs>
+                                <marker id="bm-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                                    <path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="var(--c-border)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                                </marker>
+                            </defs>
+
+                            <text class="t-head" x="10" y="18">DENSE ROWIDS ENABLE O(1) BITMASK JOIN FILTERING</text>
+
+                            <!-- Step 1: CSR slice -->
+                            <rect class="panel" x="10" y="34" width="206" height="114" rx="8"/>
+                            <text class="t-lbl" x="113" y="56" text-anchor="middle">1. CSR slice (v1)</text>
+                            <text class="t-idx" x="78" y="75" text-anchor="middle">idx 2</text>
+                            <text class="t-idx" x="148" y="75" text-anchor="middle">idx 3</text>
+                            <rect class="cell-r1" x="48" y="82" width="60" height="34" rx="5"/>
+                            <text class="t-val t-r1" x="78" y="104" text-anchor="middle">2</text>
+                            <rect class="cell-r1" x="118" y="82" width="60" height="34" rx="5"/>
+                            <text class="t-val t-r1" x="148" y="104" text-anchor="middle">3</text>
+                            <text class="t-sub" x="113" y="135" text-anchor="middle">neighbors[offsets[1]..offsets[2]]</text>
+
+                            <!-- Arrow 1 -->
+                            <line class="ptr" x1="216" y1="91" x2="258" y2="91" marker-end="url(#bm-arr)"/>
+                            <text class="t-idx" x="237" y="83" text-anchor="middle">test</text>
+
+                            <!-- Step 2: Bitmask -->
+                            <rect class="panel" x="264" y="34" width="244" height="114" rx="8"/>
+                            <text class="t-lbl" x="386" y="56" text-anchor="middle">2. Dense bitmask (0..3)</text>
+                            <text class="t-idx" x="311" y="75" text-anchor="middle">v0</text>
+                            <text class="t-idx" x="361" y="75" text-anchor="middle">v1</text>
+                            <text class="t-idx" x="411" y="75" text-anchor="middle">v2</text>
+                            <text class="t-idx" x="461" y="75" text-anchor="middle">v3</text>
+                            <rect class="cell" x="288" y="82" width="46" height="34" rx="5"/>
+                            <text class="t-zero" x="311" y="104" text-anchor="middle">0</text>
+                            <rect class="cell-r0" x="338" y="82" width="46" height="34" rx="5"/>
+                            <text class="t-val t-r0" x="361" y="104" text-anchor="middle">1</text>
+                            <rect class="cell" x="388" y="82" width="46" height="34" rx="5"/>
+                            <text class="t-zero" x="411" y="104" text-anchor="middle">0</text>
+                            <rect class="cell-r0" x="438" y="82" width="46" height="34" rx="5"/>
+                            <text class="t-val t-r0" x="461" y="104" text-anchor="middle">1</text>
+                            <text class="t-sub" x="386" y="135" text-anchor="middle">1 bit / vertex · 1M nodes = 125 KB</text>
+
+                            <!-- Arrow 2 -->
+                            <line class="ptr" x1="508" y1="91" x2="550" y2="91" marker-end="url(#bm-arr)"/>
+                            <text class="t-idx" x="529" y="83" text-anchor="middle">keep</text>
+
+                            <!-- Step 3: Output -->
+                            <rect class="panel-accent" x="556" y="34" width="174" height="114" rx="8"/>
+                            <text class="t-lbl t-r0" x="643" y="56" text-anchor="middle">3. Surviving match</text>
+                            <rect class="cell-r0" x="613" y="82" width="60" height="34" rx="5"/>
+                            <text class="t-val t-r0" x="643" y="104" text-anchor="middle">3</text>
+                            <text class="t-sub" x="643" y="135" text-anchor="middle">bit test only · no hash probe</text>
+                        </svg>
+                        <figcaption class="mt-2.5 mono text-[12px] leading-relaxed text-gray-500 dark:text-gray-400">
+                            Because vertex IDs are dense in <span class="inline-code">0..N-1</span>, semi-join filters and SIP masks fit in CPU cache and prune neighbors (<span class="inline-code">v2</span> dropped, <span class="inline-code">v3</span> kept) with a single bit test.
+                        </figcaption>
+                    </figure>
+                    <p>
+                        The architectural divide is where that CSR lives. <strong>LadybugDB</strong> maintains dedicated <strong>on-disk CSR data structures</strong> partitioned into node groups — compressed offset headers, neighbor lists, and edge-property columns managed through its buffer manager, with updates and deletes tracked cleanly inside node-group storage (and readable directly from Parquet/S3 via <span class="inline-code">icebug-format</span>). Graphs persist in CSR form, scale larger than RAM, and are ready to traverse immediately with zero rebuild tax. <strong>DuckDB</strong> has no on-disk CSR format: DuckPGQ builds its CSR strictly <strong>in memory</strong> via full table scans on every path query and discards it when the query ends. Worse, because DuckPGQ tried to get dense offsets for free by indexing its in-memory CSR directly with DuckDB’s raw storage <span class="inline-code">rowid</span>, transactional mutations break it immediately.
+                    </p>
                 </section>
 
                 <section class="space-y-5">
@@ -559,6 +828,24 @@
                             </tbody>
                         </table>
                     </div>
+                </section>
+
+                <section class="space-y-5">
+                    <h2 class="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
+                        Join algorithms: what DuckDB adopted — and where the gaps remain
+                    </h2>
+                    <p>
+                        It is worth being fair about how fast DuckDB itself has evolved. DuckDB has implemented <strong>sideways information passing (SIP)</strong>, <strong>worst-case optimal join (WCOJ)</strong> techniques, and several other execution ideas described in the <a href="https://vldb.org/cidrdb/papers/2023/p48-jin.pdf" class="prose-link">Kuzu VLDB/CIDR paper</a>. Those improvements are a major reason DuckDB 2.0.1 is so strong on flat count-only joins like LSQB Queries 1–5, 7, and 8.
+                    </p>
+                    <p>
+                        Yet clear gaps remain — both on explosive many-to-many joins (15× on LSQB Query 6, 44× on Query 9) and on complex interactive graph workloads (IC1–IC14) — for two structural reasons:
+                    </p>
+                    <p>
+                        <strong>First, focus on graphs.</strong> DuckDB’s optimizer, physical operators, and engineering roadmap are centered on general-purpose relational SQL over flat tables. In LadybugDB, graph execution is the primary workload: factorized tuple representations that keep list-valued neighbor bindings compressed instead of materializing 285-million-row Cartesian intermediates, ASP and WCOJ join plans wired directly into Cypher pattern planning, native bidirectional shortest-path and recursive join operators, and cardinality estimation built for skewed degree distributions.
+                    </p>
+                    <p>
+                        <strong>Second, CSR on disk.</strong> Join algorithms do not run in isolation — they sit on top of a storage layout. Because LadybugDB persists CSR adjacency lists on disk with dense node-group offsets, join operators can scan contiguous neighbor slices directly, apply dense bitmask semi-join filters in cache, and evaluate multi-way intersections and anti-joins (like <span class="inline-code">NOT KNOWS</span> in LSQB Query 9) without scanning flat edge tables to build hash tables or reconstruct an in-memory CSR on every query. Without on-disk CSR, even strong relational join algorithms still pay the cost of flat tabular storage underneath.
+                    </p>
                 </section>
 
                 <section class="space-y-5">
